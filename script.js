@@ -7,6 +7,10 @@
   const THEME_KEY = "digitalShowroomTheme_v1";
   const ITEMS_PER_PAGE = 6;
 
+  const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
+
+  
+
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -19,6 +23,103 @@
   const itemForm = $("#itemForm");
   const imageViewer = $("#imageViewer");
   const toast = $("#toast");
+  const connectDriveButton = $("#connectDriveButton");
+
+  let googleAccessToken = null;
+  let googleDriveFolderId = null;
+  
+  googleDriveFolderId = localStorage.getItem("digitalShowroomDriveFolderId");
+
+
+function connectGoogleDrive() {
+  if (!window.google || !google.accounts) {
+    alert("Google services are still loading. Please try again.");
+    return;
+  }
+
+  const tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/drive.file",
+
+    callback: async (response) => {
+      if (response.error) {
+        alert("Google authentication failed.");
+        return;
+      }
+
+      if (!response.access_token) {
+        alert("No access token received.");
+        return;
+      }
+
+      googleAccessToken = response.access_token;
+
+      await createDriveFolder();
+    }
+  });
+
+  tokenClient.requestAccessToken();
+}
+
+async function createDriveFolder() {
+  try {
+    const searchResponse = await fetch(
+      "https://www.googleapis.com/drive/v3/files?q=" +
+      encodeURIComponent(
+        "name='Digital Showroom Storage' and mimeType='application/vnd.google-apps.folder' and trashed=false"
+      ) +
+      "&fields=files(id,name)&pageSize=1",
+      {
+        headers: {
+          Authorization: `Bearer ${googleAccessToken}`
+        }
+      }
+    );
+
+    if (!searchResponse.ok) {
+      throw new Error("Could not search Google Drive.");
+    }
+
+    const searchData = await searchResponse.json();
+
+    if (searchData.files.length > 0) {
+      googleDriveFolderId = searchData.files[0].id;
+    } else {
+      const createResponse = await fetch(
+        "https://www.googleapis.com/drive/v3/files",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${googleAccessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            name: "Digital Showroom Storage",
+            mimeType: "application/vnd.google-apps.folder"
+          })
+        }
+      );
+
+      if (!createResponse.ok) {
+        throw new Error("Could not create storage folder.");
+      }
+
+      const folder = await createResponse.json();
+      googleDriveFolderId = folder.id;
+    }
+
+    localStorage.setItem("digitalShowroomDriveFolderId", googleDriveFolderId);
+
+    console.log("Drive Folder ID:", googleDriveFolderId);
+    alert("Google Drive connected successfully!");
+
+  } catch (error) {
+    console.error("Google Drive Error:", error);
+    alert("Google Drive connection failed.");
+  }
+}
+
+connectDriveButton.addEventListener("click", connectGoogleDrive);
 
   const placeholderArt = (title, color = "#e9eaff") => {
     const safe = String(title || "My item").replace(/[<>&"]/g, "");
