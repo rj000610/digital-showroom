@@ -40,6 +40,7 @@
   const imageViewer = $("#imageViewer");
   const toast = $("#toast");
   const connectDriveButton = $("#connectDriveButton");
+  const shareShowroomButton = $("#shareShowroomButton");
 
   let db;
   let items = [];
@@ -1141,6 +1142,19 @@
   });
 
   connectDriveButton.addEventListener("click", connectGoogleDrive);
+
+  shareShowroomButton.addEventListener("click", async () => {
+  const shareLink = new URL("visitor.html", window.location.href).href;
+
+  window.open(shareLink, "_blank");
+
+  try {
+    await navigator.clipboard.writeText(shareLink);
+    showToast("Visitor View opened! Link copied.");
+  } catch (error) {
+    showToast("Visitor View opened, but unable to copy link.");
+  }
+});
 
   // ==========================================
   // 21. KEYBOARD SHORTCUTS
