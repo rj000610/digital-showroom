@@ -6,7 +6,8 @@
   // DIGITAL SHOWROOM — MAIN CONFIGURATION
   // ==========================================
 
-  const GOOGLE_CLIENT_ID = "PASTE_YOUR_GOOGLE_CLIENT_ID_HERE";
+  const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com
+";
 
   const STORAGE_KEY = "digitalShowroomItems";
   const PROFILE_KEY = "digitalShowroomProfile";
