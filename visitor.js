@@ -9,7 +9,7 @@
   // ==========================================
 
   const THEME_KEY = "digitalShowroomTheme_v1";
-  const SHOWROOM_ID = "1C8mH3x3fnINXiBeC7eoZWgwwo3Fx7BwX";
+  const DEFAULT_SHOWROOM_ID = "1C8mH3x3fnINXiBeC7eoZWgwwo3Fx7BwX";
 
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -34,16 +34,7 @@
   const themeToggle = $("#visitorThemeToggle");
 
   // ==========================================
-  // 3. VARIABLES
-  // ==========================================
-
-  let items = [];
-  let activeTab = "all";
-  let showroomData = null;
-
-  // ==========================================
-  // 4. BACKUP SHOWROOM DATA
-  // Used if Google Drive fetching fails
+  // 3. BACKUP SHOWROOM DATA
   // ==========================================
 
   const backupShowroomData = {
@@ -52,10 +43,9 @@
 
     profile: {
       name: "Arjay Egoc",
+      imageDriveId: "1650kOotaohMIefwJeHgG_pcHrmpBBYyu",
       imageUrl:
-        "https://drive.google.com/thumbnail?id=1650kOotaohMIefwJeHgG_pcHrmpBBYyu&sz=w1600",
-      imageDriveId:
-        "1650kOotaohMIefwJeHgG_pcHrmpBBYyu"
+        "https://drive.google.com/thumbnail?id=1650kOotaohMIefwJeHgG_pcHrmpBBYyu&sz=w1600"
     },
 
     items: [
@@ -67,18 +57,21 @@
         collection: "",
         favorite: false,
         createdAt: 1796653947332,
-        imageDriveId: "1Y8n12t6tDjuVA_gp4xIa3kJPoNQM43On"
+        imageDriveId: "1Y8n12t6tDjuVA_gp4xIa3kJPoNQM43On",
+        imageUrl:
+          "https://drive.google.com/thumbnail?id=1Y8n12t6tDjuVA_gp4xIa3kJPoNQM43On&sz=w1600"
       },
       {
         id: "2fe2ae6d-4e3f-43eb-9dc7-1a581f700015",
         name: "Picture Party",
-        description:
-          "Photo of as celebrating Charismas party.",
+        description: "Photo of as celebrating Charismas party.",
         category: "Personal",
         collection: "Daily inspiration",
         favorite: false,
         createdAt: 1796653874404,
-        imageDriveId: "1ZxKEK51rWUqNgrmho6sPqANpkz8bV7IU"
+        imageDriveId: "1ZxKEK51rWUqNgrmho6sPqANpkz8bV7IU",
+        imageUrl:
+          "https://drive.google.com/thumbnail?id=1ZxKEK51rWUqNgrmho6sPqANpkz8bV7IU&sz=w1600"
       },
       {
         id: "65365175-b3e1-4df7-8048-3b1a255c6fae",
@@ -88,25 +81,33 @@
         collection: "",
         favorite: false,
         createdAt: 1796653655940,
-        imageDriveId: "1nhLOhfBpe-c85OSqvAsDrfvyp22nvois"
+        imageDriveId: "1nhLOhfBpe-c85OSqvAsDrfvyp22nvois",
+        imageUrl:
+          "https://drive.google.com/thumbnail?id=1nhLOhfBpe-c85OSqvAsDrfvyp22nvois&sz=w1600"
       }
     ]
   };
+
+  // ==========================================
+  // 4. VARIABLES
+  // ==========================================
+
+  let items = [];
+  let activeTab = "all";
+  let showroomData = null;
 
   // ==========================================
   // 5. SHOWROOM LINK
   // ==========================================
 
   function getShowroomId() {
-    const params = new URLSearchParams(
-      window.location.search
-    );
+    const params = new URLSearchParams(window.location.search);
 
-    return params.get("showroom") || SHOWROOM_ID;
+    return params.get("showroom") || DEFAULT_SHOWROOM_ID;
   }
 
   // ==========================================
-  // 6. FETCH PUBLIC SHOWROOM DATA
+  // 6. LOAD PUBLIC SHOWROOM DATA
   // ==========================================
 
   async function fetchShowroomData() {
@@ -117,42 +118,33 @@
       `https://drive.google.com/uc?export=download&id=${encodeURIComponent(showroomId)}`
     ];
 
-    let lastError = null;
-
     for (const url of urls) {
       try {
-        const response = await fetch(url);
+        const response = await fetch(url, {
+          method: "GET",
+          cache: "no-store"
+        });
 
         if (!response.ok) {
-          throw new Error(
-            `Showroom request failed: ${response.status}`
-          );
+          throw new Error(`HTTP ${response.status}`);
         }
 
-        const text = await response.text();
-        const data = JSON.parse(text);
+        const data = await response.json();
 
         if (
-          data.type !== "digital-showroom" ||
-          !Array.isArray(data.items)
+          data.type === "digital-showroom" &&
+          Array.isArray(data.items)
         ) {
-          throw new Error("Invalid showroom data.");
+          console.log("Latest showroom data loaded from Google Drive.");
+          return data;
         }
 
-        console.log("Live Google Drive data loaded.");
-
-        return data;
-
       } catch (error) {
-        console.warn("Google Drive fetch failed:", error);
-        lastError = error;
+        console.warn("Google Drive loading failed:", error);
       }
     }
 
-    console.warn(
-      "Using backup showroom data instead.",
-      lastError
-    );
+    console.warn("Using backup showroom data.");
 
     return backupShowroomData;
   }
@@ -180,12 +172,15 @@
 
   function getImageCandidates(imageUrl, driveId) {
     const id = driveId || getDriveFileId(imageUrl);
-
     const candidates = [];
 
     if (id) {
       candidates.push(
         `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`
+      );
+
+      candidates.push(
+        `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`
       );
     }
 
@@ -193,28 +188,15 @@
       candidates.push(imageUrl);
     }
 
-    if (id) {
-      candidates.push(
-        `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`
-      );
-    }
-
     return [...new Set(candidates)];
   }
 
-  function applyImageFallback(
-    image,
-    candidates,
-    onUnavailable
-  ) {
+  function applyImageFallback(image, candidates, onUnavailable) {
     let currentIndex = 0;
 
     function tryNextImage() {
       if (currentIndex >= candidates.length) {
-        if (onUnavailable) {
-          onUnavailable();
-        }
-
+        if (onUnavailable) onUnavailable();
         return;
       }
 
@@ -223,8 +205,6 @@
     }
 
     image.onerror = tryNextImage;
-
-    tryNextImage();
   }
 
   // ==========================================
@@ -235,8 +215,7 @@
     const profile = data.profile || {};
 
     if (visitorName) {
-      visitorName.textContent =
-        profile.name || "Showroom Owner";
+      visitorName.textContent = profile.name || "Showroom Owner";
     }
 
     if (profileImage) {
@@ -246,17 +225,11 @@
       );
 
       if (candidates.length) {
-        profileImage.alt = profile.name
-          ? `${profile.name}'s profile picture`
-          : "Showroom profile picture";
+        profileImage.alt = `${profile.name || "Showroom"} profile picture`;
 
-        applyImageFallback(
-          profileImage,
-          candidates,
-          () => {
-            profileImage.removeAttribute("src");
-          }
-        );
+        applyImageFallback(profileImage, candidates, () => {
+          profileImage.src = "assets/profile/default.png";
+        });
       }
     }
   }
@@ -266,7 +239,7 @@
   // ==========================================
 
   function loadItems(data) {
-    items = data.items.map(item => ({
+    items = (data.items || []).map(item => ({
       ...item,
 
       imageCandidates: getImageCandidates(
@@ -296,9 +269,7 @@
 
     if (categories) {
       categories.textContent =
-        new Set(
-          items.map(item => item.category).filter(Boolean)
-        ).size;
+        new Set(items.map(item => item.category).filter(Boolean)).size;
     }
   }
 
@@ -312,9 +283,7 @@
     const current = categoryFilter.value || "all";
 
     const uniqueCategories = [
-      ...new Set(
-        items.map(item => item.category).filter(Boolean)
-      )
+      ...new Set(items.map(item => item.category).filter(Boolean))
     ].sort();
 
     categoryFilter.innerHTML =
@@ -330,9 +299,7 @@
     });
 
     categoryFilter.value =
-      uniqueCategories.includes(current)
-        ? current
-        : "all";
+      uniqueCategories.includes(current) ? current : "all";
   }
 
   // ==========================================
@@ -364,21 +331,15 @@
     }
 
     if (category !== "all") {
-      result = result.filter(
-        item => item.category === category
-      );
+      result = result.filter(item => item.category === category);
     }
 
     if (activeTab === "favorites") {
-      result = result.filter(
-        item => item.favorite
-      );
+      result = result.filter(item => item.favorite);
     }
 
     if (activeTab === "collections") {
-      result = result.filter(
-        item => Boolean(item.collection?.trim())
-      );
+      result = result.filter(item => Boolean(item.collection?.trim()));
     }
 
     const getTime = value => {
@@ -386,9 +347,7 @@
 
       const number = Number(value);
 
-      if (Number.isFinite(number)) {
-        return number;
-      }
+      if (Number.isFinite(number)) return number;
 
       const date = new Date(value).getTime();
 
@@ -397,31 +356,23 @@
 
     switch (sortItems?.value) {
       case "oldest":
-        result.sort(
-          (a, b) =>
-            getTime(a.createdAt) - getTime(b.createdAt)
-        );
+        result.sort((a, b) => getTime(a.createdAt) - getTime(b.createdAt));
         break;
 
       case "az":
-        result.sort(
-          (a, b) =>
-            (a.name || "").localeCompare(b.name || "")
+        result.sort((a, b) =>
+          (a.name || "").localeCompare(b.name || "")
         );
         break;
 
       case "za":
-        result.sort(
-          (a, b) =>
-            (b.name || "").localeCompare(a.name || "")
+        result.sort((a, b) =>
+          (b.name || "").localeCompare(a.name || "")
         );
         break;
 
       default:
-        result.sort(
-          (a, b) =>
-            getTime(b.createdAt) - getTime(a.createdAt)
-        );
+        result.sort((a, b) => getTime(b.createdAt) - getTime(a.createdAt));
     }
 
     return result;
@@ -442,7 +393,6 @@
       const card = document.createElement("article");
       card.className = "item-card";
 
-      // Image container
       const imageWrap = document.createElement("div");
       imageWrap.className = "item-image-wrap";
 
@@ -465,7 +415,6 @@
         );
       }
 
-      // Card content
       const body = document.createElement("div");
       body.className = "item-card-body";
 
@@ -479,7 +428,6 @@
 
       const description = document.createElement("p");
       description.className = "item-description";
-
       description.textContent =
         item.description || "No description added yet.";
 
@@ -491,11 +439,9 @@
       category.textContent = item.category || "Other";
 
       const collection = document.createElement("span");
-      collection.textContent =
-        item.collection || "Unsorted";
+      collection.textContent = item.collection || "Unsorted";
 
       meta.append(category, collection);
-
       body.append(top, description, meta);
       card.append(imageWrap, body);
 
@@ -513,20 +459,9 @@
   // 14. SEARCH EVENTS
   // ==========================================
 
-  searchInput?.addEventListener(
-    "input",
-    renderGallery
-  );
-
-  categoryFilter?.addEventListener(
-    "change",
-    renderGallery
-  );
-
-  sortItems?.addEventListener(
-    "change",
-    renderGallery
-  );
+  searchInput?.addEventListener("input", renderGallery);
+  categoryFilter?.addEventListener("change", renderGallery);
+  sortItems?.addEventListener("change", renderGallery);
 
   // ==========================================
   // 15. TAB NAVIGATION
@@ -557,31 +492,21 @@
   $$(".side-nav a").forEach(link => {
     link.addEventListener("click", () => {
       $$(".side-nav a").forEach(nav => {
-        nav.classList.toggle(
-          "active",
-          nav === link
-        );
+        nav.classList.toggle("active", nav === link);
       });
 
       const destination = link.getAttribute("href");
 
       if (destination === "#collections") {
         activeTab = "collections";
-        updateActiveTab();
-        renderGallery();
-      }
-
-      if (destination === "#items") {
+      } else if (destination === "#items" || destination === "#home") {
         activeTab = "all";
-        updateActiveTab();
-        renderGallery();
+      } else if (destination === "#favorites") {
+        activeTab = "favorites";
       }
 
-      if (destination === "#favorites") {
-        activeTab = "favorites";
-        updateActiveTab();
-        renderGallery();
-      }
+      updateActiveTab();
+      renderGallery();
     });
   });
 
@@ -592,33 +517,29 @@
   function setTheme(theme) {
     const isDark = theme === "dark";
 
-    document.body.classList.toggle(
-      "dark-mode",
-      isDark
-    );
+    document.body.classList.toggle("dark-mode", isDark);
 
     document.documentElement.style.colorScheme =
       isDark ? "dark" : "light";
 
     if (themeToggle) {
-      themeToggle.textContent =
-        isDark ? "☀" : "◐";
+      themeToggle.textContent = isDark ? "☀" : "◐";
     }
 
-    localStorage.setItem(THEME_KEY, theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (error) {
+      console.warn("Theme preference could not be saved.", error);
+    }
   }
 
   function toggleTheme() {
-    const isDark =
-      document.body.classList.contains("dark-mode");
+    const isDark = document.body.classList.contains("dark-mode");
 
     setTheme(isDark ? "light" : "dark");
   }
 
-  themeToggle?.addEventListener(
-    "click",
-    toggleTheme
-  );
+  themeToggle?.addEventListener("click", toggleTheme);
 
   // ==========================================
   // 18. ERROR DISPLAY
@@ -636,21 +557,11 @@
       gallery.appendChild(error);
     }
 
-    if (emptyState) {
-      emptyState.hidden = true;
-    }
+    if (emptyState) emptyState.hidden = true;
 
-    if (totalItems) {
-      totalItems.textContent = "0";
-    }
-
-    if (favorites) {
-      favorites.textContent = "0";
-    }
-
-    if (categories) {
-      categories.textContent = "0";
-    }
+    if (totalItems) totalItems.textContent = "0";
+    if (favorites) favorites.textContent = "0";
+    if (categories) categories.textContent = "0";
   }
 
   // ==========================================
@@ -659,41 +570,40 @@
 
   async function initialize() {
     try {
-      const savedTheme =
-        localStorage.getItem(THEME_KEY) || "light";
+      let savedTheme = "light";
+
+      try {
+        savedTheme = localStorage.getItem(THEME_KEY) || "light";
+      } catch (error) {
+        console.warn("Could not read saved theme.", error);
+      }
 
       setTheme(savedTheme);
 
       showroomData = await fetchShowroomData();
 
+      if (
+        !showroomData ||
+        !Array.isArray(showroomData.items)
+      ) {
+        throw new Error("Invalid showroom data.");
+      }
+
       loadProfile(showroomData);
       loadItems(showroomData);
 
-      console.log(
-        "Public Visitor View initialized.",
-        showroomData
-      );
+      console.log("Public Visitor View initialized.");
+      console.log("Loaded items:", items.length);
 
     } catch (error) {
-      console.error(
-        "Visitor initialization error:",
-        error
-      );
+      console.error("Visitor initialization error:", error);
 
       showLoadError(
-        "Unable to load this showroom. Please check the link or try again later."
+        "Unable to display this showroom. Please try again later."
       );
     }
   }
 
   initialize();
-
-  // ==========================================
-  // 20. CLEANUP
-  // ==========================================
-
-  window.addEventListener("pagehide", () => {
-    // No temporary image URLs to clean up.
-  });
 
 })();
