@@ -4,53 +4,112 @@
 (() => {
   "use strict";
 
-  // ==========================================
-  // 1. SETTINGS
-  // ==========================================
-
-  const SHOWROOM_FILE_ID = "1C8mH3x3fnINXiBeC7eoZWgwwo3Fx7BwX";
-
-  const MANIFEST_URL =
-    `https://drive.google.com/uc?export=download&id=${SHOWROOM_FILE_ID}`;
-
   const THEME_KEY = "digitalShowroomTheme_v1";
-
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
 
-  // ==========================================
-  // 2. ELEMENTS
-  // ==========================================
-
   const profileImage = $("#visitorProfileImage");
   const visitorName = $("#visitorName");
-
   const totalItems = $("#visitorTotalItems");
   const favoritesCount = $("#visitorFavorites");
   const categoriesCount = $("#visitorCategories");
-
   const gallery = $("#visitorGallery");
   const emptyState = $("#visitorEmptyState");
-
   const searchInput = $("#visitorSearch");
   const categorySelect = $("#visitorCategory");
   const sortSelect = $("#visitorSort");
-
   const themeToggle = $("#visitorThemeToggle");
 
-  // ==========================================
-  // 3. SHOWROOM DATA
-  // ==========================================
-
-  let showroomData = {
-    profile: {},
-    items: []
-  };
-
+  let showroomData = { profile: {}, items: [] };
   let activeFilter = "all";
 
   // ==========================================
-  // 4. GOOGLE DRIVE IMAGE URLS
+  // 1. DECODE SHARED SHOWROOM DATA
+  // ==========================================
+
+  function decodeShowroomData(encoded) {
+    const base64 = encoded
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    const binary = atob(padded);
+
+    const bytes = Uint8Array.from(
+      binary,
+      character => character.charCodeAt(0)
+    );
+
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  // ==========================================
+  // 2. LOAD SHOWROOM
+  // ==========================================
+
+  async function loadShowroomData() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const encodedData = params.get("data");
+
+      if (!encodedData) {
+        throw new Error(
+          "This link does not contain published showroom data. Please request a new share link from the owner."
+        );
+      }
+
+      const data = decodeShowroomData(encodedData);
+
+      if (
+        data.type !== "digital-showroom" ||
+        !Array.isArray(data.items)
+      ) {
+        throw new Error("Invalid showroom data.");
+      }
+
+      showroomData = data;
+      renderShowroom();
+
+    } catch (error) {
+      console.error("Showroom loading error:", error);
+      showLoadError(error.message);
+    }
+  }
+
+  // ==========================================
+  // 3. ERROR DISPLAY
+  // ==========================================
+
+  function showLoadError(message) {
+    if (gallery) {
+      gallery.innerHTML = "";
+
+      const box = document.createElement("div");
+      box.className = "empty-state";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "Unable to load showroom";
+
+      const paragraph = document.createElement("p");
+      paragraph.textContent =
+        message || "Please request a new showroom link.";
+
+      box.append(heading, paragraph);
+      gallery.appendChild(box);
+    }
+
+    if (totalItems) totalItems.textContent = "0";
+    if (favoritesCount) favoritesCount.textContent = "0";
+    if (categoriesCount) categoriesCount.textContent = "0";
+    if (visitorName) visitorName.textContent = "Showroom Owner";
+
+    if (profileImage) {
+      profileImage.removeAttribute("src");
+    }
+  }
+
+  // ==========================================
+  // 4. GOOGLE DRIVE IMAGE CONNECTION
   // ==========================================
 
   function extractDriveId(value) {
@@ -66,6 +125,7 @@
 
     for (const pattern of patterns) {
       const match = text.match(pattern);
+
       if (match) return match[1];
     }
 
@@ -78,30 +138,27 @@
     const driveId =
       item?.imageDriveId ||
       extractDriveId(item?.imageUrl) ||
-      extractDriveId(item?.image) ||
       "";
 
     if (driveId) {
       candidates.push(
-        `https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`
+        `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1600`
       );
 
       candidates.push(
-        `https://lh3.googleusercontent.com/d/${driveId}=w1600`
+        `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1600`
       );
 
       candidates.push(
-        `https://drive.google.com/uc?export=view&id=${driveId}`
+        `https://drive.google.com/uc?export=view&id=${encodeURIComponent(driveId)}`
       );
     }
 
-    // Use the saved image URL if available.
-    if (item?.imageUrl && !candidates.includes(item.imageUrl)) {
+    if (
+      item?.imageUrl &&
+      !candidates.includes(item.imageUrl)
+    ) {
       candidates.push(item.imageUrl);
-    }
-
-    if (item?.image && !candidates.includes(item.image)) {
-      candidates.push(item.image);
     }
 
     return [...new Set(candidates)];
@@ -124,91 +181,24 @@
 
     imageElement.hidden = false;
 
-    let currentIndex = 0;
+    let index = 0;
 
     imageElement.onerror = () => {
-      currentIndex++;
+      index++;
 
-      if (currentIndex < candidates.length) {
-        imageElement.src = candidates[currentIndex];
+      if (index < candidates.length) {
+        imageElement.src = candidates[index];
       } else {
-        // Do not show an unrelated or default image.
         imageElement.removeAttribute("src");
         imageElement.hidden = true;
       }
     };
 
-    imageElement.src = candidates[currentIndex];
+    imageElement.src = candidates[index];
   }
 
   // ==========================================
-  // 5. LOAD PUBLISHED SHOWROOM
-  // ==========================================
-
-  async function loadShowroomData() {
-    try {
-      const response = await fetch(MANIFEST_URL, {
-        method: "GET",
-        cache: "no-store"
-      });
-
-      if (!response.ok) {
-        throw new Error("Unable to load published showroom.");
-      }
-
-      const data = await response.json();
-
-      if (
-        data.type !== "digital-showroom" ||
-        !Array.isArray(data.items)
-      ) {
-        throw new Error("Invalid showroom data.");
-      }
-
-      showroomData = data;
-
-      renderShowroom();
-
-    } catch (error) {
-      console.error("Showroom loading error:", error);
-
-      showLoadError();
-    }
-  }
-
-  // ==========================================
-  // 6. ERROR DISPLAY
-  // ==========================================
-
-  function showLoadError() {
-    if (gallery) {
-      gallery.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">!</div>
-          <h3>Unable to load showroom</h3>
-          <p>
-            Please check the published showroom link
-            and try again later.
-          </p>
-        </div>
-      `;
-    }
-
-    if (totalItems) totalItems.textContent = "0";
-    if (favoritesCount) favoritesCount.textContent = "0";
-    if (categoriesCount) categoriesCount.textContent = "0";
-
-    if (visitorName) {
-      visitorName.textContent = "Showroom Owner";
-    }
-
-    if (profileImage) {
-      profileImage.removeAttribute("src");
-    }
-  }
-
-  // ==========================================
-  // 7. PROFILE
+  // 5. PROFILE
   // ==========================================
 
   function renderProfile() {
@@ -229,13 +219,15 @@
   }
 
   // ==========================================
-  // 8. STATISTICS
+  // 6. STATISTICS
   // ==========================================
 
   function renderStatistics() {
     const items = showroomData.items || [];
 
-    const favorites = items.filter(item => item.favorite);
+    const favorites = items.filter(
+      item => item.favorite
+    );
 
     const categories = new Set(
       items
@@ -257,7 +249,7 @@
   }
 
   // ==========================================
-  // 9. CATEGORY FILTER
+  // 7. CATEGORY FILTER
   // ==========================================
 
   function renderCategories() {
@@ -273,9 +265,8 @@
       )
     ].sort((a, b) => a.localeCompare(b));
 
-    categorySelect.innerHTML = `
-      <option value="all">All categories</option>
-    `;
+    categorySelect.innerHTML =
+      '<option value="all">All categories</option>';
 
     categories.forEach(category => {
       const option = document.createElement("option");
@@ -286,13 +277,14 @@
       categorySelect.appendChild(option);
     });
 
-    if (categories.includes(currentValue)) {
-      categorySelect.value = currentValue;
-    }
+    categorySelect.value =
+      categories.includes(currentValue)
+        ? currentValue
+        : "all";
   }
 
   // ==========================================
-  // 10. FILTER ITEMS
+  // 8. FILTER AND SORT ITEMS
   // ==========================================
 
   function getVisibleItems() {
@@ -338,15 +330,17 @@
 
     if (sortMode === "newest") {
       items.sort(
-        (a, b) => Number(b.createdAt || 0) -
-                  Number(a.createdAt || 0)
+        (a, b) =>
+          Number(b.createdAt || 0) -
+          Number(a.createdAt || 0)
       );
     }
 
     if (sortMode === "oldest") {
       items.sort(
-        (a, b) => Number(a.createdAt || 0) -
-                  Number(b.createdAt || 0)
+        (a, b) =>
+          Number(a.createdAt || 0) -
+          Number(b.createdAt || 0)
       );
     }
 
@@ -366,7 +360,7 @@
   }
 
   // ==========================================
-  // 11. CREATE ITEM CARD
+  // 9. ITEM CARD
   // ==========================================
 
   function createItemCard(item) {
@@ -388,7 +382,8 @@
 
     const category = document.createElement("span");
     category.className = "item-category";
-    category.textContent = item.category || "Uncategorized";
+    category.textContent =
+      item.category || "Uncategorized";
 
     const title = document.createElement("h3");
     title.className = "item-title";
@@ -399,9 +394,7 @@
     description.textContent =
       item.description || "No description available.";
 
-    content.appendChild(category);
-    content.appendChild(title);
-    content.appendChild(description);
+    content.append(category, title, description);
 
     if (item.collection) {
       const collection = document.createElement("span");
@@ -419,14 +412,13 @@
       content.appendChild(favorite);
     }
 
-    card.appendChild(imageWrap);
-    card.appendChild(content);
+    card.append(imageWrap, content);
 
     return card;
   }
 
   // ==========================================
-  // 12. GALLERY
+  // 10. GALLERY
   // ==========================================
 
   function renderGallery() {
@@ -446,7 +438,7 @@
   }
 
   // ==========================================
-  // 13. TABS
+  // 11. TABS
   // ==========================================
 
   function setupTabs() {
@@ -466,19 +458,28 @@
   }
 
   // ==========================================
-  // 14. SEARCH AND SORT
+  // 12. SEARCH AND FILTERS
   // ==========================================
 
   function setupFilters() {
-    searchInput?.addEventListener("input", renderGallery);
+    searchInput?.addEventListener(
+      "input",
+      renderGallery
+    );
 
-    categorySelect?.addEventListener("change", renderGallery);
+    categorySelect?.addEventListener(
+      "change",
+      renderGallery
+    );
 
-    sortSelect?.addEventListener("change", renderGallery);
+    sortSelect?.addEventListener(
+      "change",
+      renderGallery
+    );
   }
 
   // ==========================================
-  // 15. THEME
+  // 13. DARK MODE
   // ==========================================
 
   function setupTheme() {
@@ -491,18 +492,17 @@
     themeToggle?.addEventListener("click", () => {
       document.body.classList.toggle("dark-mode");
 
-      const isDark =
-        document.body.classList.contains("dark-mode");
+      const theme =
+        document.body.classList.contains("dark-mode")
+          ? "dark"
+          : "light";
 
-      localStorage.setItem(
-        THEME_KEY,
-        isDark ? "dark" : "light"
-      );
+      localStorage.setItem(THEME_KEY, theme);
     });
   }
 
   // ==========================================
-  // 16. NAVIGATION
+  // 14. NAVIGATION
   // ==========================================
 
   function setupNavigation() {
@@ -518,7 +518,7 @@
   }
 
   // ==========================================
-  // 17. RENDER SHOWROOM
+  // 15. RENDER SHOWROOM
   // ==========================================
 
   function renderShowroom() {
@@ -529,7 +529,7 @@
   }
 
   // ==========================================
-  // 18. INITIALIZE
+  // 16. INITIALIZE
   // ==========================================
 
   function init() {
