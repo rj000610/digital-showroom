@@ -102,7 +102,6 @@
 
   function getShowroomId() {
     const params = new URLSearchParams(window.location.search);
-
     return params.get("showroom") || DEFAULT_SHOWROOM_ID;
   }
 
@@ -145,7 +144,6 @@
     }
 
     console.warn("Using backup showroom data.");
-
     return backupShowroomData;
   }
 
@@ -172,39 +170,38 @@
 
   function getImageCandidates(imageUrl, driveId) {
     const id = driveId || getDriveFileId(imageUrl);
-    const candidates = [];
 
-    if (id) {
-      candidates.push(
-        `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`
-      );
-
-      candidates.push(
-        `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`
-      );
+    if (!id) {
+      return imageUrl ? [imageUrl] : [];
     }
 
-    if (imageUrl) {
-      candidates.push(imageUrl);
-    }
-
-    return [...new Set(candidates)];
+    return [
+      `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`,
+      `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w1600`,
+      `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`
+    ];
   }
 
   function applyImageFallback(image, candidates, onUnavailable) {
     let currentIndex = 0;
 
-    function tryNextImage() {
-      if (currentIndex >= candidates.length) {
-        if (onUnavailable) onUnavailable();
-        return;
+    image.onerror = () => {
+      if (currentIndex < candidates.length) {
+        image.src = candidates[currentIndex++];
+      } else {
+        image.removeAttribute("src");
+
+        if (onUnavailable) {
+          onUnavailable();
+        }
       }
+    };
 
-      image.src = candidates[currentIndex];
-      currentIndex++;
+    if (candidates.length > 0) {
+      image.src = candidates[currentIndex++];
+    } else if (onUnavailable) {
+      onUnavailable();
     }
-
-    image.onerror = tryNextImage;
   }
 
   // ==========================================
@@ -218,19 +215,30 @@
       visitorName.textContent = profile.name || "Showroom Owner";
     }
 
-    if (profileImage) {
-      const candidates = getImageCandidates(
-        profile.imageUrl,
-        profile.imageDriveId
-      );
+    if (!profileImage) return;
 
-      if (candidates.length) {
-        profileImage.alt = `${profile.name || "Showroom"} profile picture`;
+    const candidates = getImageCandidates(
+      profile.imageUrl,
+      profile.imageDriveId
+    );
 
-        applyImageFallback(profileImage, candidates, () => {
-          profileImage.src = "assets/profile/default.png";
-        });
-      }
+    profileImage.alt = profile.name
+      ? `${profile.name}'s profile picture`
+      : "Showroom profile picture";
+
+    profileImage.removeAttribute("src");
+
+    if (candidates.length > 0) {
+      profileImage.classList.remove("image-unavailable");
+
+      applyImageFallback(profileImage, candidates, () => {
+        profileImage.removeAttribute("src");
+        profileImage.classList.add("image-unavailable");
+
+        console.warn("Original profile image could not be loaded.");
+      });
+    } else {
+      profileImage.classList.add("image-unavailable");
     }
   }
 
@@ -356,7 +364,9 @@
 
     switch (sortItems?.value) {
       case "oldest":
-        result.sort((a, b) => getTime(a.createdAt) - getTime(b.createdAt));
+        result.sort((a, b) =>
+          getTime(a.createdAt) - getTime(b.createdAt)
+        );
         break;
 
       case "az":
@@ -372,7 +382,9 @@
         break;
 
       default:
-        result.sort((a, b) => getTime(b.createdAt) - getTime(a.createdAt));
+        result.sort((a, b) =>
+          getTime(b.createdAt) - getTime(a.createdAt)
+        );
     }
 
     return result;
@@ -393,28 +405,31 @@
       const card = document.createElement("article");
       card.className = "item-card";
 
+      // Image container
       const imageWrap = document.createElement("div");
       imageWrap.className = "item-image-wrap";
 
-      if (item.imageCandidates.length > 0) {
-        const image = document.createElement("img");
+      const image = document.createElement("img");
 
-        image.className = "item-image";
-        image.alt = item.name || "Showroom item";
-        image.loading = "lazy";
+      image.className = "item-image";
+      image.alt = item.name || "Showroom item";
+      image.loading = "lazy";
+      image.decoding = "async";
 
-        imageWrap.appendChild(image);
+      imageWrap.appendChild(image);
 
-        applyImageFallback(
-          image,
-          item.imageCandidates,
-          () => {
-            imageWrap.classList.add("image-unavailable");
-            image.remove();
-          }
-        );
-      }
+      applyImageFallback(
+        image,
+        item.imageCandidates || [],
+        () => {
+          imageWrap.classList.add("image-unavailable");
+          image.removeAttribute("src");
 
+          console.warn(`Original image unavailable: ${item.name}`);
+        }
+      );
+
+      // Card content
       const body = document.createElement("div");
       body.className = "item-card-body";
 
@@ -499,7 +514,10 @@
 
       if (destination === "#collections") {
         activeTab = "collections";
-      } else if (destination === "#items" || destination === "#home") {
+      } else if (
+        destination === "#items" ||
+        destination === "#home"
+      ) {
         activeTab = "all";
       } else if (destination === "#favorites") {
         activeTab = "favorites";
