@@ -1232,7 +1232,7 @@ const logoutButton = $("#logoutButton");
 
 
   // ==========================================
-  // AUTHENTICATION — LOGIN
+  // 23. AUTHENTICATION — LOGIN
   // ==========================================
 
   loginForm.addEventListener("submit", async (event) => {
@@ -1254,7 +1254,7 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // AUTHENTICATION — REGISTER
+  // 24. AUTHENTICATION — REGISTER
   // ==========================================
 
   registerForm.addEventListener("submit", async (event) => {
@@ -1286,7 +1286,7 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // AUTHENTICATION — LOGOUT
+  // 25. AUTHENTICATION — LOGOUT
   // ==========================================
 
   logoutButton.addEventListener("click", async () => {
@@ -1299,7 +1299,7 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // AUTHENTICATION — LOGIN STATE
+  // 26. AUTHENTICATION — LOGIN STATE
   // ==========================================
 
   let appInitialized = false;
@@ -1320,65 +1320,4 @@ const logoutButton = $("#logoutButton");
     }
   });
 
-})();
-
-// ==========================================
-// AUTHENTICATION — LOGOUT
-// ==========================================
-
-logoutButton.addEventListener("click", async () => {
-  try {
-    await auth.signOut();
-  } catch (error) {
-    console.error("Logout error:", error);
-  }
-});
-
-// LOGOUT FUNCTION
-logoutButton.addEventListener("click", async () => {
-  try {
-    await auth.signOut();
-  } catch (error) {
-    console.error("Logout error:", error);
-  }
-});
-
-// ==========================================
-// AUTHENTICATION — LOGIN STATE
-// ==========================================
-
-auth.onAuthStateChanged((user) => {
-  if (user) {
-    authSection.hidden = true;
-    appShell.hidden = false;
-  } else {
-    authSection.hidden = false;
-    appShell.hidden = true;
-  }
-});
-
-  initialize();
-
-
-// ==========================================
-// AUTHENTICATION — LOGIN
-// ==========================================
-
-loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  authMessage.textContent = "";
-
-  try {
-    await auth.signInWithEmailAndPassword(
-      loginEmail.value.trim(),
-      loginPassword.value
-    );
-
-    authMessage.textContent = "Login successful!";
-  } catch (error) {
-    authMessage.textContent = error.message;
-  }
-});
-  
 })();
