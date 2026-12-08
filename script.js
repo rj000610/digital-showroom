@@ -2,13 +2,27 @@
 (() => {
   "use strict";
 
+  const firebaseConfig = {
+  apiKey: "AIzaSyCToOK7saLVqNOw9ctJuAkhbotqZs2TgmA",
+  authDomain: "digital-showroom-838e2.firebaseapp.com",
+  projectId: "digital-showroom-838e2",
+  storageBucket: "digital-showroom-838e2.firebasestorage.app",
+  messagingSenderId: "82566908680",
+  appId: "1:82566908680:web:d7e407445a4da15abbbabd",
+  measurementId: "G-MLFYEFD239"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const firestore = firebase.firestore();
+
   // ==========================================
   // 1. CONFIGURATION
   // ==========================================
 
   const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
 
-  
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
   const DRIVE_FOLDER_NAME = "Digital Showroom Uploads";
   const DB_NAME = "DigitalShowroomDB";
@@ -39,7 +53,24 @@
   const imageViewer = $("#imageViewer");
   const toast = $("#toast");
   const connectDriveButton = $("#connectDriveButton");
-  const shareShowroomButton = $("#shareShowroomButton");
+
+  // AUTHENTICATION ELEMENTS
+const authSection = $("#authSection");
+const appShell = $("#appShell");
+
+const loginForm = $("#loginForm");
+const registerForm = $("#registerForm");
+
+const loginEmail = $("#loginEmail");
+const loginPassword = $("#loginPassword");
+
+const registerName = $("#registerName");
+const registerEmail = $("#registerEmail");
+const registerPassword = $("#registerPassword");
+
+const authMessage = $("#authMessage");
+const logoutButton = $("#logoutButton");
+
 
   let db;
   let items = [];
@@ -1094,43 +1125,48 @@
   // ==========================================
 
   $$(".nav-link[data-section]").forEach(link => {
-    link.addEventListener("click", event => {
-      event.preventDefault();
+  link.addEventListener("click", event => {
+    event.preventDefault();
 
-      $$(".nav-link[data-section]").forEach(nav => {
-        nav.classList.toggle("active", nav === link);
-      });
+    $$(".nav-link[data-section]").forEach(nav => {
+      nav.classList.toggle("active", nav === link);
+    });
 
-      const section = link.dataset.section;
+    const section = link.dataset.section;
 
-      $("#breadcrumbTitle").textContent =
-        link.textContent.trim();
+    $("#breadcrumbTitle").textContent = link.textContent.trim();
 
-      if (section === "home") {
-        $("#overviewSection").scrollIntoView({
-          behavior: "smooth"
-        });
+    const overviewSection = $("#overviewSection");
+    const itemsSection = $("#itemsSection");
+    const discoverSection = $("#discoverSection");
 
-        currentTab = "all";
-      } else {
-        $("#itemsSection").scrollIntoView({
-          behavior: "smooth"
-        });
+    if (section === "discover") {
+      overviewSection.hidden = true;
+      itemsSection.hidden = true;
+      discoverSection.hidden = false;
+    } else if (section === "home") {
+      overviewSection.hidden = false;
+      itemsSection.hidden = true;
+      discoverSection.hidden = true;
+    } else {
+      overviewSection.hidden = true;
+      itemsSection.hidden = false;
+      discoverSection.hidden = true;
 
-        currentTab =
-          section === "collections" ? "collections" :
-          section === "favorites" ? "favorites" : "all";
-      }
+      currentTab =
+        section === "collections" ? "collections" :
+        section === "favorites" ? "favorites" : "all";
 
       const tab = $(
         `.tab-button[data-tab="${currentTab}"]`
       );
 
       if (tab) tab.click();
+    }
 
-      $("#sidebar").classList.remove("open");
-    });
+    $("#sidebar").classList.remove("open");
   });
+});
 
   $("#mobileMenuButton").addEventListener("click", () => {
     $("#sidebar").classList.toggle("open");
@@ -1142,18 +1178,6 @@
 
   connectDriveButton.addEventListener("click", connectGoogleDrive);
 
-  shareShowroomButton.addEventListener("click", async () => {
-  const shareLink = new URL("visitor.html", window.location.href).href;
-
-  window.open(shareLink, "_blank");
-
-  try {
-    await navigator.clipboard.writeText(shareLink);
-    showToast("Visitor View opened! Link copied.");
-  } catch (error) {
-    showToast("Visitor View opened, but unable to copy link.");
-  }
-});
 
   // ==========================================
   // 21. KEYBOARD SHORTCUTS
@@ -1206,6 +1230,94 @@
     }
   }
 
+  // ==========================================
+// AUTHENTICATION — REGISTER
+// ==========================================
+
+registerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  authMessage.textContent = "";
+
+  try {
+    const credential = await auth.createUserWithEmailAndPassword(
+      registerEmail.value.trim(),
+      registerPassword.value
+    );
+
+    await firestore.collection("users")
+      .doc(credential.user.uid)
+      .set({
+        uid: credential.user.uid,
+        displayName: registerName.value.trim(),
+        photoURL: "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+    authMessage.textContent = "Account created successfully!";
+
+  } catch (error) {
+    authMessage.textContent = error.message;
+  }
+});
+
+// ==========================================
+// AUTHENTICATION — LOGOUT
+// ==========================================
+
+logoutButton.addEventListener("click", async () => {
+  try {
+    await auth.signOut();
+  } catch (error) {
+    console.error("Logout error:", error);
+  }
+});
+
+// LOGOUT FUNCTION
+logoutButton.addEventListener("click", async () => {
+  try {
+    await auth.signOut();
+  } catch (error) {
+    console.error("Logout error:", error);
+  }
+});
+
+// ==========================================
+// AUTHENTICATION — LOGIN STATE
+// ==========================================
+
+auth.onAuthStateChanged((user) => {
+  if (user) {
+    authSection.hidden = true;
+    appShell.hidden = false;
+  } else {
+    authSection.hidden = false;
+    appShell.hidden = true;
+  }
+});
+
   initialize();
 
+
+// ==========================================
+// AUTHENTICATION — LOGIN
+// ==========================================
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  authMessage.textContent = "";
+
+  try {
+    await auth.signInWithEmailAndPassword(
+      loginEmail.value.trim(),
+      loginPassword.value
+    );
+
+    authMessage.textContent = "Login successful!";
+  } catch (error) {
+    authMessage.textContent = error.message;
+  }
+});
+  
 })();
