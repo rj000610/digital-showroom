@@ -1,5 +1,5 @@
 
-/* DIGITAL SHOWROOM — Visitor View */
+/* DIGITAL SHOWROOM — Public Visitor View */
 
 (() => {
   "use strict";
@@ -8,8 +8,6 @@
   // 1. SETTINGS
   // ==========================================
 
-  const DB_NAME = "DigitalShowroomDB";
-  const DB_VERSION = 1;
   const THEME_KEY = "digitalShowroomTheme_v1";
 
   const $ = selector => document.querySelector(selector);
@@ -41,141 +39,135 @@
   let items = [];
   let activeTab = "all";
 
+  let showroomData = null;
+
   const imageURLs = new Set();
-  let profileImageURL = null;
 
   // ==========================================
-  // 4. INDEXEDDB
+  // 4. SHOWROOM LINK
   // ==========================================
 
-  function openDatabase() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-      request.onsuccess = () => resolve(request.result);
-
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  async function getStoreData(storeName) {
-    const db = await openDatabase();
-
-    return new Promise((resolve, reject) => {
-      if (!db.objectStoreNames.contains(storeName)) {
-        db.close();
-        resolve([]);
-        return;
-      }
-
-      const transaction = db.transaction(storeName, "readonly");
-      const request = transaction.objectStore(storeName).getAll();
-
-      request.onsuccess = () => {
-        resolve(request.result);
-        db.close();
-      };
-
-      request.onerror = () => {
-        reject(request.error);
-        db.close();
-      };
-    });
-  }
-
-  async function getSetting(key) {
-    const db = await openDatabase();
-
-    return new Promise((resolve, reject) => {
-      if (!db.objectStoreNames.contains("settings")) {
-        db.close();
-        resolve(null);
-        return;
-      }
-
-      const transaction = db.transaction("settings", "readonly");
-      const request = transaction.objectStore("settings").get(key);
-
-      request.onsuccess = () => {
-        resolve(request.result || null);
-        db.close();
-      };
-
-      request.onerror = () => {
-        reject(request.error);
-        db.close();
-      };
-    });
+  function getShowroomId() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("showroom");
   }
 
   // ==========================================
-  // 5. PROFILE
+  // 5. LOAD PUBLIC SHOWROOM DATA
   // ==========================================
 
-  async function loadProfile() {
-    try {
-      const savedProfile = await getSetting("profile");
-      const profile = savedProfile?.value || {};
+  async function fetchShowroomData() {
+    const showroomId = getShowroomId();
 
-      visitorName.textContent =
-        profile.name || "Showroom Owner";
+    if (!showroomId) {
+      throw new Error("Missing showroom ID in the link.");
+    }
 
-      const savedImage = await getSetting("profileImage");
-      const blob = savedImage?.value;
+    const urls = [
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(showroomId)}?alt=media`,
+      `https://drive.google.com/uc?export=download&id=${encodeURIComponent(showroomId)}`
+    ];
 
-      if (blob instanceof Blob) {
-        if (profileImageURL) {
-          URL.revokeObjectURL(profileImageURL);
+    let lastError = null;
+
+    for (const url of urls) {
+      try {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(`Unable to load showroom data (${response.status}).`);
         }
 
-        profileImageURL = URL.createObjectURL(blob);
-        profileImage.src = profileImageURL;
+        const text = await response.text();
+        const data = JSON.parse(text);
+
+        if (data.type !== "digital-showroom" || !Array.isArray(data.items)) {
+          throw new Error("Invalid showroom data.");
+        }
+
+        return data;
+
+      } catch (error) {
+        console.error("Showroom source error:", error);
+        lastError = error;
       }
+    }
 
-    } catch (error) {
-      console.error("Profile loading error:", error);
+    throw lastError || new Error("Unable to load showroom.");
+  }
+
+  // ==========================================
+  // 6. PROFILE
+  // ==========================================
+
+  function loadProfile(data) {
+    const profile = data.profile || {};
+
+    if (visitorName) {
+      visitorName.textContent =
+        profile.name || "Showroom Owner";
+    }
+
+    if (profileImage && profile.imageUrl) {
+      profileImage.src = profile.imageUrl;
+      profileImage.alt = profile.name
+        ? `${profile.name}'s profile picture`
+        : "Showroom profile picture";
+
+      profileImage.onerror = () => {
+        profileImage.removeAttribute("src");
+      };
     }
   }
 
   // ==========================================
-  // 6. LOAD ITEMS
+  // 7. LOAD ITEMS
   // ==========================================
 
-  async function loadItems() {
-    try {
-      items = await getStoreData("items");
+  function loadItems(data) {
+    items = data.items.map(item => ({
+      ...item,
+      imageUrl:
+        item.imageUrl ||
+        (item.imageDriveId
+          ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(item.imageDriveId)}&sz=w1600`
+          : "")
+    }));
 
-      populateCategories();
-      updateStats();
-      renderGallery();
-
-    } catch (error) {
-      console.error("Item loading error:", error);
-      gallery.textContent = "Unable to load showroom items.";
-    }
+    populateCategories();
+    updateStats();
+    renderGallery();
   }
 
   // ==========================================
-  // 7. STATISTICS
+  // 8. STATISTICS
   // ==========================================
 
   function updateStats() {
-    totalItems.textContent = items.length;
+    if (totalItems) {
+      totalItems.textContent = items.length;
+    }
 
-    favorites.textContent =
-      items.filter(item => item.favorite).length;
+    if (favorites) {
+      favorites.textContent =
+        items.filter(item => item.favorite).length;
+    }
 
-    categories.textContent =
-      new Set(
-        items.map(item => item.category).filter(Boolean)
-      ).size;
+    if (categories) {
+      categories.textContent =
+        new Set(
+          items.map(item => item.category).filter(Boolean)
+        ).size;
+    }
   }
 
   // ==========================================
-  // 8. CATEGORY FILTER
+  // 9. CATEGORY FILTER
   // ==========================================
 
   function populateCategories() {
+    if (!categoryFilter) return;
+
     const current = categoryFilter.value || "all";
 
     const uniqueCategories = [
@@ -201,14 +193,19 @@
   }
 
   // ==========================================
-  // 9. SEARCH, FILTER AND SORT
+  // 10. SEARCH, FILTER AND SORT
   // ==========================================
 
   function getVisibleItems() {
     let result = [...items];
 
-    const search = searchInput.value.trim().toLowerCase();
-    const category = categoryFilter.value;
+    const search = searchInput
+      ? searchInput.value.trim().toLowerCase()
+      : "";
+
+    const category = categoryFilter
+      ? categoryFilter.value
+      : "all";
 
     if (search) {
       result = result.filter(item => {
@@ -239,10 +236,23 @@
       );
     }
 
-    switch (sortItems.value) {
+    const getTime = value => {
+      if (!value) return 0;
+
+      const number = Number(value);
+
+      if (Number.isFinite(number)) {
+        return number;
+      }
+
+      const date = new Date(value).getTime();
+      return Number.isFinite(date) ? date : 0;
+    };
+
+    switch (sortItems?.value) {
       case "oldest":
         result.sort(
-          (a, b) => (a.createdAt || 0) - (b.createdAt || 0)
+          (a, b) => getTime(a.createdAt) - getTime(b.createdAt)
         );
         break;
 
@@ -260,7 +270,7 @@
 
       default:
         result.sort(
-          (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+          (a, b) => getTime(b.createdAt) - getTime(a.createdAt)
         );
     }
 
@@ -268,7 +278,7 @@
   }
 
   // ==========================================
-  // 10. IMAGE URL MANAGEMENT
+  // 11. IMAGE URL MANAGEMENT
   // ==========================================
 
   function clearImageURLs() {
@@ -277,11 +287,12 @@
   }
 
   // ==========================================
-  // 11. GALLERY
+  // 12. GALLERY
   // ==========================================
 
   function renderGallery() {
-    clearImageURLs();
+    if (!gallery) return;
+
     gallery.innerHTML = "";
 
     const visibleItems = getVisibleItems();
@@ -294,16 +305,18 @@
       const imageWrap = document.createElement("div");
       imageWrap.className = "item-image-wrap";
 
-      if (item.imageBlob instanceof Blob) {
+      if (item.imageUrl) {
         const image = document.createElement("img");
-        const url = URL.createObjectURL(item.imageBlob);
-
-        imageURLs.add(url);
 
         image.className = "item-image";
-        image.src = url;
+        image.src = item.imageUrl;
         image.alt = item.name || "Showroom item";
         image.loading = "lazy";
+
+        image.onerror = () => {
+          imageWrap.classList.add("image-unavailable");
+          image.remove();
+        };
 
         imageWrap.appendChild(image);
       }
@@ -343,22 +356,25 @@
       gallery.appendChild(card);
     });
 
-    emptyState.hidden = visibleItems.length !== 0;
+    if (emptyState) {
+      emptyState.hidden = visibleItems.length !== 0;
+    }
+
     gallery.hidden = visibleItems.length === 0;
   }
 
   // ==========================================
-  // 12. SEARCH EVENTS
+  // 13. SEARCH EVENTS
   // ==========================================
 
-  searchInput.addEventListener("input", renderGallery);
+  searchInput?.addEventListener("input", renderGallery);
 
-  categoryFilter.addEventListener("change", renderGallery);
+  categoryFilter?.addEventListener("change", renderGallery);
 
-  sortItems.addEventListener("change", renderGallery);
+  sortItems?.addEventListener("change", renderGallery);
 
   // ==========================================
-  // 13. TAB NAVIGATION
+  // 14. TAB NAVIGATION
   // ==========================================
 
   $$("[data-filter]").forEach(button => {
@@ -380,7 +396,7 @@
   }
 
   // ==========================================
-  // 14. SIDEBAR NAVIGATION
+  // 15. SIDEBAR NAVIGATION
   // ==========================================
 
   $$(".side-nav a").forEach(link => {
@@ -402,11 +418,17 @@
         updateActiveTab();
         renderGallery();
       }
+
+      if (destination === "#favorites") {
+        activeTab = "favorites";
+        updateActiveTab();
+        renderGallery();
+      }
     });
   });
 
   // ==========================================
-  // 15. DARK MODE
+  // 16. DARK MODE
   // ==========================================
 
   function setTheme(theme) {
@@ -417,7 +439,9 @@
     document.documentElement.style.colorScheme =
       isDark ? "dark" : "light";
 
-    themeToggle.textContent = isDark ? "☀" : "◐";
+    if (themeToggle) {
+      themeToggle.textContent = isDark ? "☀" : "◐";
+    }
 
     localStorage.setItem(THEME_KEY, theme);
   }
@@ -429,10 +453,35 @@
     setTheme(isDark ? "light" : "dark");
   }
 
-  themeToggle.addEventListener("click", toggleTheme);
+  themeToggle?.addEventListener("click", toggleTheme);
 
   // ==========================================
-  // 16. INITIALIZATION
+  // 17. ERROR DISPLAY
+  // ==========================================
+
+  function showLoadError(message) {
+    if (gallery) {
+      gallery.innerHTML = "";
+      gallery.hidden = false;
+
+      const error = document.createElement("p");
+      error.className = "visitor-error";
+      error.textContent = message;
+
+      gallery.appendChild(error);
+    }
+
+    if (emptyState) {
+      emptyState.hidden = true;
+    }
+
+    if (totalItems) totalItems.textContent = "0";
+    if (favorites) favorites.textContent = "0";
+    if (categories) categories.textContent = "0";
+  }
+
+  // ==========================================
+  // 18. INITIALIZATION
   // ==========================================
 
   async function initialize() {
@@ -442,28 +491,30 @@
 
       setTheme(savedTheme);
 
-      await loadProfile();
-      await loadItems();
+      showroomData = await fetchShowroomData();
 
-      console.log("Visitor View initialized.");
+      loadProfile(showroomData);
+      loadItems(showroomData);
+
+      console.log("Public Visitor View initialized.");
 
     } catch (error) {
       console.error("Visitor initialization error:", error);
+
+      showLoadError(
+        "Unable to load this showroom. Please check the link or try again later."
+      );
     }
   }
 
   initialize();
 
   // ==========================================
-  // 17. CLEANUP
+  // 19. CLEANUP
   // ==========================================
 
   window.addEventListener("pagehide", () => {
     clearImageURLs();
-
-    if (profileImageURL) {
-      URL.revokeObjectURL(profileImageURL);
-    }
   });
 
 })();
