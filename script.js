@@ -1,5 +1,4 @@
-
-/* DIGITAL SHOWROOM — IndexedDB + Google Drive + Public Showroom */
+/* DIGITAL SHOWROOM — IndexedDB + Google Drive */
 (() => {
   "use strict";
 
@@ -7,7 +6,8 @@
   // 1. CONFIGURATION
   // ==========================================
 
-  const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtu0fmj.apps.googleusercontent.com";
+  const GOOGLE_CLIENT_ID =
+    "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
 
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
   const DRIVE_FOLDER_NAME = "Digital Showroom Uploads";
@@ -38,10 +38,8 @@
   const itemForm = $("#itemForm");
   const imageViewer = $("#imageViewer");
   const toast = $("#toast");
-
   const connectDriveButton = $("#connectDriveButton");
   const shareShowroomButton = $("#shareShowroomButton");
-  const viewShowroomButton = $("#viewShowroomButton");
 
   let db;
   let items = [];
@@ -50,16 +48,10 @@
   let pendingImage = null;
   let profileImageBlob = null;
   let profileDriveId = null;
-  let profileImageUrl = null;
-
   let googleAccessToken = null;
   let googleDriveFolderId = null;
-  let showroomFileId = null;
   let tokenClient = null;
   let toastTimer;
-
-  let publishing = false;
-  let publishedShowroomData = null;
 
   const imageURLs = new Set();
 
@@ -158,65 +150,31 @@
     bitmap.close();
 
     return new Promise((resolve, reject) => {
-      canvas.toBlob(blob => {
-        if (!blob) {
-          reject(new Error("Image optimization failed."));
-          return;
-        }
+      canvas.toBlob(
+        blob => {
+          if (!blob) {
+            reject(new Error("Image optimization failed."));
+            return;
+          }
 
-        resolve(blob);
-      }, "image/webp", 0.82);
-    });
-  }
-
-  async function convertToWebP(blob) {
-    if (!blob) {
-      throw new Error("Image is missing.");
-    }
-
-    if (blob.type === "image/webp") {
-      return blob;
-    }
-
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement("canvas");
-
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-
-    canvas.getContext("2d").drawImage(bitmap, 0, 0);
-    bitmap.close();
-
-    return new Promise((resolve, reject) => {
-      canvas.toBlob(result => {
-        if (!result) {
-          reject(new Error("Could not convert image to WebP."));
-          return;
-        }
-
-        resolve(result);
-      }, "image/webp", 0.82);
+          resolve(blob);
+        },
+        "image/webp",
+        0.82
+      );
     });
   }
 
   function imageURL(blob) {
     if (!blob) return "";
-
     const url = URL.createObjectURL(blob);
     imageURLs.add(url);
-
     return url;
   }
 
   function revokeImageURLs() {
     imageURLs.forEach(url => URL.revokeObjectURL(url));
     imageURLs.clear();
-  }
-
-  function getDriveImageURL(fileId) {
-    return fileId
-      ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1600`
-      : "";
   }
 
   // ==========================================
@@ -226,11 +184,6 @@
   function connectGoogleDrive() {
     if (!window.google?.accounts?.oauth2) {
       showToast("Google services are loading. Try again.");
-      return;
-    }
-
-    if (!GOOGLE_CLIENT_ID) {
-      showToast("Add your Google Client ID first.");
       return;
     }
 
@@ -249,9 +202,8 @@
         try {
           await ensureDriveFolder();
           await retrieveRemoteImages();
-          await publishShowroom();
 
-          showToast("Google Drive connected and showroom published.");
+          showToast("Google Drive connected successfully.");
         } catch (error) {
           console.error(error);
           showToast(error.message);
@@ -288,10 +240,7 @@
     if (!response.ok) {
       const error = await response.text();
       console.error("Drive API:", error);
-
-      throw new Error(
-        `Google Drive request failed (${response.status}).`
-      );
+      throw new Error("Google Drive request failed.");
     }
 
     return response;
@@ -336,30 +285,12 @@
     }
 
     await putSetting("driveFolderId", googleDriveFolderId);
+
+    console.log("Google Drive folder connected.");
   }
 
   // ==========================================
-  // 7. PUBLIC FILE PERMISSION
-  // ==========================================
-
-  async function makeFilePublic(fileId) {
-    await driveRequest(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          role: "reader",
-          type: "anyone"
-        })
-      }
-    );
-  }
-
-  // ==========================================
-  // 8. UPLOAD IMAGE TO GOOGLE DRIVE
+  // 7. UPLOAD IMAGE TO GOOGLE DRIVE
   // ==========================================
 
   async function uploadToDrive(blob, filename) {
@@ -371,7 +302,6 @@
       await ensureDriveFolder();
     }
 
-    const webpBlob = await convertToWebP(blob);
     const boundary = "showroom_upload_boundary";
 
     const metadata = {
@@ -386,74 +316,7 @@
       JSON.stringify(metadata),
       `\r\n--${boundary}\r\n`,
       "Content-Type: image/webp\r\n\r\n",
-      webpBlob,
-      `\r\n--${boundary}--`
-    ]);
-
-    const response = await driveRequest(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": `multipart/related; boundary=${boundary}`
-        },
-        body: multipartBody
-      }
-    );
-
-    const uploadedFile = await response.json();
-
-    await makeFilePublic(uploadedFile.id);
-
-    uploadedFile.imageUrl = getDriveImageURL(uploadedFile.id);
-
-    return uploadedFile;
-  }
-
-  // ==========================================
-  // 9. UPLOAD / UPDATE SHOWROOM DATA
-  // ==========================================
-
-  async function uploadShowroomData(data) {
-    if (!googleAccessToken) {
-      throw new Error("Connect Google Drive first.");
-    }
-
-    const jsonBlob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
-
-    if (showroomFileId) {
-      const response = await driveRequest(
-        `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(showroomFileId)}?uploadType=media&fields=id,name`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: jsonBlob
-        }
-      );
-
-      return response.json();
-    }
-
-    const boundary = "showroom_data_boundary";
-
-    const metadata = {
-      name: "digital-showroom-public.json",
-      mimeType: "application/json",
-      parents: [googleDriveFolderId]
-    };
-
-    const body = new Blob([
-      `--${boundary}\r\n`,
-      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
-      JSON.stringify(metadata),
-      `\r\n--${boundary}\r\n`,
-      "Content-Type: application/json\r\n\r\n",
-      jsonBlob,
+      blob,
       `\r\n--${boundary}--`
     ]);
 
@@ -464,178 +327,15 @@
         headers: {
           "Content-Type": `multipart/related; boundary=${boundary}`
         },
-        body
+        body: multipartBody
       }
     );
 
-    const file = await response.json();
-
-    await makeFilePublic(file.id);
-
-    showroomFileId = file.id;
-
-    await putSetting("showroomFileId", showroomFileId);
-
-    return file;
+    return response.json();
   }
 
   // ==========================================
-  // 10. PUBLISH ITEM IMAGES
-  // ==========================================
-
-  async function ensureItemImagePublished(item) {
-    if (item.imageDriveId) {
-      item.imageUrl = getDriveImageURL(item.imageDriveId);
-      return item.imageUrl;
-    }
-
-    if (!item.imageBlob) {
-      return "";
-    }
-
-    const uploaded = await uploadToDrive(
-      item.imageBlob,
-      `${item.id}.webp`
-    );
-
-    item.imageDriveId = uploaded.id;
-    item.imageUrl = uploaded.imageUrl;
-
-    item.imageBlob = await convertToWebP(item.imageBlob);
-
-    await putItem(item);
-
-    return item.imageUrl;
-  }
-
-  // ==========================================
-  // 11. PUBLISH SHOWROOM
-  // ==========================================
-
-  async function publishShowroom() {
-    if (!googleAccessToken) {
-      throw new Error("Connect Google Drive before publishing.");
-    }
-
-    if (publishing) {
-      throw new Error("Showroom publishing is already in progress.");
-    }
-
-    publishing = true;
-
-    try {
-      await ensureDriveFolder();
-
-      const publishedItems = [];
-
-      for (const item of items) {
-        const imageUrl = await ensureItemImagePublished(item);
-
-        publishedItems.push({
-          id: item.id,
-          name: item.name || "",
-          description: item.description || "",
-          category: item.category || "",
-          collection: item.collection || "",
-          favorite: Boolean(item.favorite),
-          createdAt: item.createdAt || Date.now(),
-          imageDriveId: item.imageDriveId || null,
-          imageUrl
-        });
-      }
-
-      let publicProfileImage = profileImageUrl;
-
-      if (profileImageBlob && !profileDriveId) {
-        const uploaded = await uploadToDrive(
-          profileImageBlob,
-          "profile-image.webp"
-        );
-
-        profileDriveId = uploaded.id;
-        publicProfileImage = uploaded.imageUrl;
-
-        await putSetting("profileImage", profileImageBlob);
-      } else if (profileDriveId) {
-        publicProfileImage = getDriveImageURL(profileDriveId);
-      }
-
-      profileImageUrl = publicProfileImage || "";
-
-      const savedProfile = await getSetting("profile");
-      const profile = savedProfile?.value || {};
-
-      const showroomData = {
-        version: 1,
-        type: "digital-showroom",
-        updatedAt: new Date().toISOString(),
-
-        profile: {
-          name: profile.name || $("#profileName").textContent || "Showroom Owner",
-          imageDriveId: profileDriveId || null,
-          imageUrl: profileImageUrl || ""
-        },
-
-        items: publishedItems
-      };
-
-      await uploadShowroomData(showroomData);
-
-      // Keep the published data for the visitor link.
-      publishedShowroomData = showroomData;
-
-      profile.imageDriveId = profileDriveId;
-
-      await putSetting("profile", profile);
-      await putSetting("showroomFileId", showroomFileId);
-
-      return showroomData;
-
-    } finally {
-      publishing = false;
-    }
-  }
-
-  // ==========================================
-  // 12. CREATE SHAREABLE VISITOR LINK
-  // ==========================================
-
-  function encodeShowroomData(data) {
-    const bytes = new TextEncoder().encode(JSON.stringify(data));
-    let binary = "";
-
-    const chunkSize = 0x8000;
-
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      binary += String.fromCharCode(
-        ...bytes.subarray(i, i + chunkSize)
-      );
-    }
-
-    return btoa(binary)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/g, "");
-  }
-
-  function getVisitorLink() {
-    if (!showroomFileId || !publishedShowroomData) {
-      throw new Error("Publish your showroom first.");
-    }
-
-    const url = new URL("visitor.html", window.location.href);
-
-    url.searchParams.set("showroom", showroomFileId);
-    url.searchParams.set(
-      "data",
-      encodeShowroomData(publishedShowroomData)
-    );
-
-    return url.href;
-  }
-
-  // ==========================================
-  // 13. RETRIEVE PRIVATE DRIVE IMAGES
+  // 8. RETRIEVE PRIVATE DRIVE IMAGES
   // ==========================================
 
   async function retrieveDriveImage(fileId) {
@@ -654,7 +354,6 @@
         const blob = await retrieveDriveImage(item.imageDriveId);
 
         item.imageBlob = blob;
-
         await putItem(item);
       } catch (error) {
         console.error("Image retrieval failed:", item.name, error);
@@ -664,23 +363,108 @@
     if (profileDriveId && !profileImageBlob) {
       try {
         profileImageBlob = await retrieveDriveImage(profileDriveId);
-
         await putSetting("profileImage", profileImageBlob);
+
+        $("#profileImage").src = imageURL(profileImageBlob);
       } catch (error) {
-        console.error("Profile image retrieval failed:", error);
+        console.error("Profile retrieval failed:", error);
       }
     }
 
-    await renderGallery();
+    resetAndRender();
   }
 
   // ==========================================
-  // 14. TOAST
+  // 9. SAMPLE ITEMS AND MIGRATION
+  // ==========================================
+
+  function placeholderArt(title, color = "#e9eaff") {
+    const safe = String(title).replace(/[<>&"]/g, "");
+
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg"
+      width="800" height="560">
+        <rect width="800" height="560" fill="${color}"/>
+        <text x="50%" y="50%" text-anchor="middle"
+        font-size="38" fill="#515a91">${safe}</text>
+      </svg>
+    `;
+
+    return new Blob([svg], {
+      type: "image/svg+xml"
+    });
+  }
+
+  const sampleItems = [
+    {
+      id: "sample-1",
+      name: "Creative workspace",
+      description: "A little inspiration for my everyday projects.",
+      category: "Personal",
+      collection: "Daily inspiration",
+      favorite: true,
+      imageBlob: placeholderArt("Creative workspace"),
+      createdAt: 3
+    },
+    {
+      id: "sample-2",
+      name: "Art study",
+      description: "A visual study and a work in progress.",
+      category: "Art",
+      collection: "Creative works",
+      favorite: false,
+      imageBlob: placeholderArt("Art study", "#f4e9e5"),
+      createdAt: 2
+    },
+    {
+      id: "sample-3",
+      name: "Collectible piece",
+      description: "A special piece from my personal collection.",
+      category: "Collectibles",
+      collection: "My collection",
+      favorite: true,
+      imageBlob: placeholderArt("Collectible piece", "#e5f0eb"),
+      createdAt: 1
+    }
+  ];
+
+  async function migrateOldItems() {
+    const existing = await getAllItems();
+
+    if (existing.length) return existing;
+
+    let oldItems = [];
+
+    try {
+      oldItems = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    } catch {}
+
+    if (oldItems.length) {
+      for (const item of oldItems) {
+        if (item.image?.startsWith("data:")) {
+          const response = await fetch(item.image);
+          item.imageBlob = await response.blob();
+        }
+
+        delete item.image;
+        await putItem(item);
+      }
+
+      return getAllItems();
+    }
+
+    for (const item of sampleItems) {
+      await putItem(item);
+    }
+
+    return getAllItems();
+  }
+
+  // ==========================================
+  // 10. TOAST AND TEXT
   // ==========================================
 
   function showToast(message) {
-    if (!toast) return;
-
     toast.textContent = message;
     toast.classList.add("show");
 
@@ -691,181 +475,168 @@
     }, 3000);
   }
 
-  // ==========================================
-  // 15. MODALS
-  // ==========================================
-
-  function openModal(modal) {
-    if (!modal) return;
-
-    modal.classList.add("show");
-    modal.setAttribute("aria-hidden", "false");
-  }
-
-  function closeModal(modal) {
-    if (!modal) return;
-
-    modal.classList.remove("show");
-    modal.setAttribute("aria-hidden", "true");
+  function safeText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
   }
 
   // ==========================================
-  // 16. MIGRATE OLD ITEMS
+  // 11. GALLERY
   // ==========================================
 
-  async function migrateOldItems() {
-    let storedItems = await getAllItems();
+  function updateStats() {
+    $("#totalItems").textContent = items.length;
 
-    if (!storedItems.length) {
-      const oldItems = JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || "[]"
-      );
+    $("#favoriteCount").textContent =
+      items.filter(item => item.favorite).length;
 
-      for (const item of oldItems) {
-        await putItem(item);
-      }
+    $("#categoryCount").textContent =
+      new Set(items.map(item => item.category)).size;
 
-      storedItems = oldItems;
-      localStorage.removeItem(STORAGE_KEY);
-    }
-
-    return storedItems;
+    $("#allTabCount").textContent = items.length;
   }
-
-  // ==========================================
-  // 17. ITEM FILTERING
-  // ==========================================
 
   function getVisibleItems() {
-    let visibleItems = [...items];
-
-    const search = searchInput.value.trim().toLowerCase();
+    const term = searchInput.value.trim().toLowerCase();
     const category = categoryFilter.value;
-    const sort = sortItems.value;
 
-    if (search) {
-      visibleItems = visibleItems.filter(item => {
-        const text = [
-          item.name,
-          item.description,
-          item.category,
-          item.collection
-        ].join(" ").toLowerCase();
+    let result = items.filter(item => {
+      const matchesTerm = [
+        item.name,
+        item.description,
+        item.category,
+        item.collection
+      ].join(" ").toLowerCase().includes(term);
 
-        return text.includes(search);
-      });
+      const matchesCategory =
+        category === "all" || item.category === category;
+
+      const matchesTab =
+        currentTab === "all" ||
+        (currentTab === "favorites" && item.favorite) ||
+        (currentTab === "collections" &&
+          Boolean(item.collection?.trim()));
+
+      return matchesTerm && matchesCategory && matchesTab;
+    });
+
+    switch (sortItems.value) {
+      case "oldest":
+        result.sort((a, b) => a.createdAt - b.createdAt);
+        break;
+      case "az":
+        result.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case "za":
+        result.sort((a, b) => b.name.localeCompare(a.name));
+        break;
+      default:
+        result.sort((a, b) => b.createdAt - a.createdAt);
     }
 
-    if (category && category !== "all") {
-      visibleItems = visibleItems.filter(
-        item => item.category === category
-      );
-    }
-
-    if (currentTab === "collections") {
-      visibleItems = visibleItems.filter(item => item.collection);
-    }
-
-    if (currentTab === "favorites") {
-      visibleItems = visibleItems.filter(item => item.favorite);
-    }
-
-    if (sort === "newest") {
-      visibleItems.sort(
-        (a, b) => Number(b.createdAt || 0) -
-                  Number(a.createdAt || 0)
-      );
-    } else if (sort === "oldest") {
-      visibleItems.sort(
-        (a, b) => Number(a.createdAt || 0) -
-                  Number(b.createdAt || 0)
-      );
-    } else if (sort === "az") {
-      visibleItems.sort((a, b) =>
-        (a.name || "").localeCompare(b.name || "")
-      );
-    } else if (sort === "za") {
-      visibleItems.sort((a, b) =>
-        (b.name || "").localeCompare(a.name || "")
-      );
-    }
-
-    return visibleItems;
+    return result;
   }
 
-  // ==========================================
-  // 18. GALLERY
-  // ==========================================
-
-  function renderGallery() {
+  async function renderGallery() {
     revokeImageURLs();
 
-    gallery.innerHTML = "";
+    const filtered = getVisibleItems();
 
-    const visibleItems = getVisibleItems();
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filtered.length / ITEMS_PER_PAGE)
+    );
+
+    currentPage = Math.min(currentPage, totalPages);
 
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    const pageItems = visibleItems.slice(
+
+    const pageItems = filtered.slice(
       start,
       start + ITEMS_PER_PAGE
     );
 
-    pageItems.forEach(item => {
-      const card = document.createElement("article");
-      card.className = "item-card";
+    const cards = await Promise.all(pageItems.map(async item => {
+      let src = "";
 
-      const imageWrap = document.createElement("div");
-      imageWrap.className = "item-image-wrap";
-
-      if (item.imageBlob instanceof Blob) {
-        const image = document.createElement("img");
-
-        image.src = imageURL(item.imageBlob);
-        image.alt = item.name || "Showroom item";
-        image.className = "item-image";
-
-        imageWrap.appendChild(image);
+      if (item.imageBlob) {
+        src = imageURL(item.imageBlob);
       }
 
-      const content = document.createElement("div");
-      content.className = "item-content";
+      return `
+        <article class="item-card" data-id="${safeText(item.id)}">
+          <div class="item-image-wrap"
+            data-action="view" data-id="${safeText(item.id)}">
+            <img class="item-image"
+              src="${src}"
+              alt="${safeText(item.name)}"
+              loading="lazy">
+          </div>
 
-      const title = document.createElement("h3");
-      title.textContent = item.name || "Untitled item";
+          <div class="item-card-body">
+            <div class="item-card-top">
+              <h3>${safeText(item.name)}</h3>
 
-      const description = document.createElement("p");
-      description.textContent = item.description || "";
+              <div class="card-actions">
+                <button class="favorite-button
+                  ${item.favorite ? "is-favorite" : ""}"
+                  data-action="favorite"
+                  data-id="${safeText(item.id)}">
+                  ${item.favorite ? "♥" : "♡"}
+                </button>
 
-      const category = document.createElement("span");
-      category.textContent = item.category || "Uncategorized";
+                <button class="card-menu-button"
+                  data-action="menu"
+                  data-id="${safeText(item.id)}">•••</button>
 
-      content.append(category, title, description);
-      card.append(imageWrap, content);
+                <div class="dropdown-menu"
+                  data-menu="${safeText(item.id)}">
+                  <button data-action="details"
+                    data-id="${safeText(item.id)}">View details</button>
+                  <button data-action="edit"
+                    data-id="${safeText(item.id)}">Edit item</button>
+                  <button data-action="delete"
+                    data-id="${safeText(item.id)}">Delete item</button>
+                </div>
+              </div>
+            </div>
 
-      gallery.appendChild(card);
-    });
+            <p class="item-description">
+              ${safeText(item.description || "No description added yet.")}
+            </p>
 
-    if (emptyState) {
-      emptyState.hidden = visibleItems.length > 0;
-    }
+            <div class="item-meta">
+              <span class="category-pill">
+                ${safeText(item.category)}
+              </span>
+              <span>${safeText(item.collection || "Unsorted")}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }));
 
-    updatePagination(visibleItems.length);
-  }
+    gallery.innerHTML = cards.join("");
 
-  function updatePagination(total) {
-    const pages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+    emptyState.hidden = filtered.length !== 0;
+    gallery.hidden = filtered.length === 0;
 
-    if ($("#pageInfo")) {
-      $("#pageInfo").textContent = `${currentPage} / ${pages}`;
-    }
+    $("#paginationSummary").textContent = filtered.length
+      ? `Showing ${start + 1}–${Math.min(start + ITEMS_PER_PAGE, filtered.length)} of ${filtered.length} items`
+      : "Showing 0 items";
 
-    if ($("#prevPage")) {
-      $("#prevPage").disabled = currentPage <= 1;
-    }
+    $("#pageInfo").textContent =
+      `Page ${currentPage} of ${totalPages}`;
 
-    if ($("#nextPage")) {
-      $("#nextPage").disabled = currentPage >= pages;
-    }
+    $("#prevPage").disabled = currentPage === 1;
+    $("#nextPage").disabled = currentPage === totalPages;
+
+    updateStats();
   }
 
   function resetAndRender() {
@@ -874,27 +645,55 @@
   }
 
   // ==========================================
-  // 19. ITEM FORM AND ACTIONS
+  // 12. MODALS
   // ==========================================
 
+  function openModal(modal) {
+    modal.classList.add("show");
+    modal.setAttribute("aria-hidden", "false");
+
+    const input = $("input:not([type=hidden]), textarea, select", modal);
+
+    if (input) {
+      setTimeout(() => input.focus(), 50);
+    }
+  }
+
+  function closeModal(modal) {
+    modal.classList.remove("show");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
   function openItemModal(item = null) {
-    pendingImage = null;
     itemForm.reset();
 
-    if (item) {
-      $("#itemName").value = item.name || "";
-      $("#itemDescription").value = item.description || "";
-      $("#itemCategory").value = item.category || "";
-      $("#itemCollection").value = item.collection || "";
-      $("#itemModalTitle").textContent = "Edit item";
-      itemForm.dataset.editId = item.id;
-    } else {
-      $("#itemModalTitle").textContent = "Add item";
-      delete itemForm.dataset.editId;
+    $("#itemId").value = item?.id || "";
+    $("#modalTitle").textContent =
+      item ? "Edit item" : "Add a new item";
+
+    $("#saveItemButton").textContent =
+      item ? "Save changes" : "Save item";
+
+    $("#itemName").value = item?.name || "";
+    $("#itemDescription").value = item?.description || "";
+    $("#itemCategory").value = item?.category || "Collectibles";
+    $("#itemCollection").value = item?.collection || "";
+    $("#itemFavorite").checked = Boolean(item?.favorite);
+
+    pendingImage = item?.imageBlob || null;
+
+    $("#imagePreviewWrap").hidden = !pendingImage;
+
+    if (pendingImage) {
+      $("#imagePreview").src = imageURL(pendingImage);
     }
 
     openModal(itemModal);
   }
+
+  // ==========================================
+  // 13. IMAGE SELECTION
+  // ==========================================
 
   $("#itemImage").addEventListener("change", async event => {
     const file = event.target.files[0];
@@ -905,91 +704,166 @@
       pendingImage = await optimizeImage(file);
 
       $("#imagePreview").src = imageURL(pendingImage);
-      $("#imagePreview").hidden = false;
+      $("#imagePreviewWrap").hidden = false;
+
+      showToast("Image optimized successfully.");
     } catch (error) {
       showToast(error.message);
+      event.target.value = "";
     }
   });
+
+  // ==========================================
+  // 14. SAVE ITEM
+  // ==========================================
 
   itemForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const editId = itemForm.dataset.editId;
-
-    const existing = editId
-      ? items.find(item => item.id === editId)
-      : null;
-
-    const item = {
-      id: editId || crypto.randomUUID(),
-      name: $("#itemName").value.trim(),
-      description: $("#itemDescription").value.trim(),
-      category: $("#itemCategory").value.trim(),
-      collection: $("#itemCollection").value.trim(),
-      favorite: existing?.favorite || false,
-      createdAt: existing?.createdAt || Date.now(),
-      imageBlob: pendingImage || existing?.imageBlob || null,
-      imageDriveId: pendingImage
-        ? null
-        : existing?.imageDriveId || null,
-      imageUrl: pendingImage
-        ? ""
-        : existing?.imageUrl || ""
-    };
+    const button = $("#saveItemButton");
+    button.disabled = true;
 
     try {
-      await putItem(item);
+      const id = $("#itemId").value;
+      const existing = items.find(item => item.id === id);
 
-      const index = items.findIndex(entry => entry.id === item.id);
+      const name = $("#itemName").value.trim();
+
+      if (!name) {
+        throw new Error("Please enter an item name.");
+      }
+
+      const blob = pendingImage || existing?.imageBlob ||
+        placeholderArt(name);
+
+      const newItem = {
+        id: id || crypto.randomUUID(),
+        name,
+        description: $("#itemDescription").value.trim(),
+        category: $("#itemCategory").value,
+        collection: $("#itemCollection").value.trim(),
+        favorite: $("#itemFavorite").checked,
+        imageBlob: blob,
+        imageDriveId: existing?.imageDriveId || null,
+        createdAt: existing?.createdAt || Date.now()
+      };
+
+      // Save locally first.
+      await putItem(newItem);
+
+      // Upload image if Google Drive is connected.
+      if (googleAccessToken && pendingImage) {
+        showToast("Uploading image to Google Drive...");
+
+        const uploaded = await uploadToDrive(
+          blob,
+          `${newItem.id}.webp`
+        );
+
+        newItem.imageDriveId = uploaded.id;
+
+        await putItem(newItem);
+      }
+
+      const index = items.findIndex(item => item.id === newItem.id);
 
       if (index >= 0) {
-        items[index] = item;
+        items[index] = newItem;
       } else {
-        items.push(item);
+        items.unshift(newItem);
       }
+
+      pendingImage = null;
 
       closeModal(itemModal);
       resetAndRender();
 
-      if (googleAccessToken) {
-        await publishShowroom();
-        showToast("Item saved and showroom published.");
-      } else {
-        showToast("Item saved locally. Connect Google Drive to publish.");
-      }
+      showToast(
+        newItem.imageDriveId
+          ? "Item saved and uploaded to Google Drive."
+          : "Item saved locally. Connect Drive to upload online."
+      );
 
     } catch (error) {
       console.error(error);
-      showToast(error.message || "Unable to save item.");
+      showToast(error.message || "Could not save item.");
+    } finally {
+      button.disabled = false;
     }
   });
 
+  // ==========================================
+  // 15. GALLERY ACTIONS
+  // ==========================================
+
   gallery.addEventListener("click", async event => {
     const button = event.target.closest("[data-action]");
+
     if (!button) return;
 
-    const action = button.dataset.action;
-    const id = button.dataset.id;
+    const { action, id } = button.dataset;
 
     const item = items.find(entry => entry.id === id);
+
     if (!item) return;
+
+    if (action === "menu") {
+      const menu = $(`[data-menu="${CSS.escape(id)}"]`, gallery);
+
+      $$(".dropdown-menu", gallery).forEach(other => {
+        if (other !== menu) other.classList.remove("open");
+      });
+
+      menu?.classList.toggle("open");
+    }
 
     if (action === "favorite") {
       item.favorite = !item.favorite;
 
       await putItem(item);
       resetAndRender();
+    }
 
-      if (googleAccessToken) {
-        await publishShowroom();
-      }
+    if (action === "view") {
+      $("#largeImage").src = item.imageBlob
+        ? imageURL(item.imageBlob)
+        : "";
 
-      return;
+      $("#largeImage").alt = item.name;
+      $("#imageCaption").textContent = item.name;
+
+      imageViewer.classList.add("show");
+      imageViewer.setAttribute("aria-hidden", "false");
     }
 
     if (action === "edit") {
       openItemModal(item);
-      return;
+    }
+
+    if (action === "details") {
+      $("#detailsTitle").textContent = item.name;
+
+      const src = item.imageBlob
+        ? imageURL(item.imageBlob)
+        : "";
+
+      $("#detailsContent").innerHTML = `
+        <img class="details-image" src="${src}"
+          alt="${safeText(item.name)}">
+
+        <p class="details-copy">
+          ${safeText(item.description || "No description.")}
+        </p>
+
+        <p class="details-copy">
+          <strong>Category:</strong> ${safeText(item.category)}<br>
+          <strong>Collection:</strong> ${safeText(item.collection || "Unsorted")}<br>
+          <strong>Favorite:</strong> ${item.favorite ? "Yes" : "No"}<br>
+          <strong>Online:</strong> ${item.imageDriveId ? "Uploaded to Drive" : "Local only"}
+        </p>
+      `;
+
+      openModal($("#detailsModal"));
     }
 
     if (action === "delete") {
@@ -999,17 +873,7 @@
         items = items.filter(entry => entry.id !== id);
 
         resetAndRender();
-
-        if (googleAccessToken) {
-          try {
-            await publishShowroom();
-          } catch (error) {
-            console.error(error);
-            showToast(error.message);
-          }
-        } else {
-          showToast("Item deleted locally.");
-        }
+        showToast("Item deleted.");
       }
     }
   });
@@ -1023,7 +887,7 @@
   });
 
   // ==========================================
-  // 20. SEARCH, FILTER AND SORT
+  // 16. SEARCH, FILTER AND SORT
   // ==========================================
 
   [searchInput, categoryFilter, sortItems].forEach(control => {
@@ -1079,7 +943,7 @@
   });
 
   // ==========================================
-  // 21. BUTTONS AND MODALS
+  // 17. BUTTONS AND MODALS
   // ==========================================
 
   $("#addItemTopButton").addEventListener("click", () =>
@@ -1119,7 +983,7 @@
   });
 
   // ==========================================
-  // 22. DARK MODE
+  // 18. DARK MODE
   // ==========================================
 
   function setTheme(theme) {
@@ -1145,11 +1009,12 @@
   $("#sidebarThemeButton").addEventListener("click", toggleTheme);
 
   // ==========================================
-  // 23. PROFILE
+  // 19. PROFILE
   // ==========================================
 
   async function loadProfile() {
     const saved = await getSetting("profile");
+
     const profile = saved?.value || {};
 
     if (profile.name) {
@@ -1165,12 +1030,6 @@
     }
 
     profileDriveId = profile.imageDriveId || null;
-    profileImageUrl = profileDriveId
-      ? getDriveImageURL(profileDriveId)
-      : "";
-
-    const savedShowroom = await getSetting("showroomFileId");
-    showroomFileId = savedShowroom?.value || null;
   }
 
   $("#editProfileButton").addEventListener("click", () =>
@@ -1184,9 +1043,6 @@
 
     try {
       profileImageBlob = await optimizeImage(file);
-      profileDriveId = null;
-      profileImageUrl = "";
-
       $("#profileImage").src = imageURL(profileImageBlob);
     } catch (error) {
       showToast(error.message);
@@ -1196,8 +1052,7 @@
   $("#profileForm").addEventListener("submit", async event => {
     event.preventDefault();
 
-    const name =
-      $("#profileNameInput").value.trim() || "Your Name";
+    const name = $("#profileNameInput").value.trim() || "Your Name";
 
     try {
       const profile = {
@@ -1218,7 +1073,6 @@
 
           profile.imageDriveId = uploaded.id;
           profileDriveId = uploaded.id;
-          profileImageUrl = uploaded.imageUrl;
         }
       }
 
@@ -1228,13 +1082,7 @@
 
       closeModal($("#profileModal"));
 
-      if (googleAccessToken) {
-        await publishShowroom();
-        showToast("Profile saved and published.");
-      } else {
-        showToast("Profile saved locally.");
-      }
-
+      showToast("Profile saved.");
     } catch (error) {
       console.error(error);
       showToast(error.message);
@@ -1242,7 +1090,7 @@
   });
 
   // ==========================================
-  // 24. SIDEBAR NAVIGATION
+  // 20. SIDEBAR NAVIGATION
   // ==========================================
 
   $$(".nav-link[data-section]").forEach(link => {
@@ -1292,45 +1140,23 @@
     showToast("Use appearance or edit your profile.");
   });
 
-  // ==========================================
-  // 25. GOOGLE DRIVE AND SHOWROOM BUTTONS
-  // ==========================================
-
   connectDriveButton.addEventListener("click", connectGoogleDrive);
 
-  viewShowroomButton.addEventListener("click", () => {
-    try {
-      const link = getVisitorLink();
-      window.open(link, "_blank", "noopener");
-    } catch (error) {
-      showToast(error.message);
-    }
-  });
-
   shareShowroomButton.addEventListener("click", async () => {
-    try {
-      if (!googleAccessToken) {
-        throw new Error("Connect Google Drive before sharing.");
-      }
+  const shareLink = new URL("visitor.html", window.location.href).href;
 
-      showToast("Publishing your showroom...");
+  window.open(shareLink, "_blank");
 
-      await publishShowroom();
-
-      const shareLink = getVisitorLink();
-
-      await navigator.clipboard.writeText(shareLink);
-
-      showToast("Showroom published! Link copied.");
-
-    } catch (error) {
-      console.error(error);
-      showToast(error.message || "Unable to share showroom.");
-    }
-  });
+  try {
+    await navigator.clipboard.writeText(shareLink);
+    showToast("Visitor View opened! Link copied.");
+  } catch (error) {
+    showToast("Visitor View opened, but unable to copy link.");
+  }
+});
 
   // ==========================================
-  // 26. KEYBOARD SHORTCUTS
+  // 21. KEYBOARD SHORTCUTS
   // ==========================================
 
   document.addEventListener("keydown", event => {
@@ -1353,7 +1179,7 @@
   });
 
   // ==========================================
-  // 27. INITIALIZATION
+  // 22. INITIALIZATION
   // ==========================================
 
   async function initialize() {
@@ -1363,6 +1189,7 @@
       items = await migrateOldItems();
 
       const folder = await getSetting("driveFolderId");
+
       googleDriveFolderId = folder?.value || null;
 
       await loadProfile();
@@ -1371,7 +1198,6 @@
 
       console.log("Digital Showroom initialized.");
       console.log("IndexedDB ready.");
-      console.log("Public showroom publishing ready.");
 
     } catch (error) {
       console.error("Initialization error:", error);
