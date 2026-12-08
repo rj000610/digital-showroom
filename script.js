@@ -1230,36 +1230,97 @@ const logoutButton = $("#logoutButton");
     }
   }
 
+
   // ==========================================
-// AUTHENTICATION — REGISTER
-// ==========================================
+  // AUTHENTICATION — LOGIN
+  // ==========================================
 
-registerForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-  authMessage.textContent = "";
+    authMessage.textContent = "";
 
-  try {
-    const credential = await auth.createUserWithEmailAndPassword(
-      registerEmail.value.trim(),
-      registerPassword.value
-    );
+    try {
+      await auth.signInWithEmailAndPassword(
+        loginEmail.value.trim(),
+        loginPassword.value
+      );
 
-    await firestore.collection("users")
-      .doc(credential.user.uid)
-      .set({
-        uid: credential.user.uid,
-        displayName: registerName.value.trim(),
-        photoURL: "",
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      authMessage.textContent = "Login successful!";
+    } catch (error) {
+      console.error("Login error:", error);
+      authMessage.textContent = error.message;
+    }
+  });
 
-    authMessage.textContent = "Account created successfully!";
+  // ==========================================
+  // AUTHENTICATION — REGISTER
+  // ==========================================
 
-  } catch (error) {
-    authMessage.textContent = error.message;
-  }
-});
+  registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    authMessage.textContent = "";
+
+    try {
+      const credential = await auth.createUserWithEmailAndPassword(
+        registerEmail.value.trim(),
+        registerPassword.value
+      );
+
+      await firestore.collection("users")
+        .doc(credential.user.uid)
+        .set({
+          uid: credential.user.uid,
+          displayName: registerName.value.trim(),
+          photoURL: "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+      authMessage.textContent = "Account created successfully!";
+
+    } catch (error) {
+      console.error("Registration error:", error);
+      authMessage.textContent = error.message;
+    }
+  });
+
+  // ==========================================
+  // AUTHENTICATION — LOGOUT
+  // ==========================================
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await auth.signOut();
+    } catch (error) {
+      console.error("Logout error:", error);
+      showToast("Could not log out.");
+    }
+  });
+
+  // ==========================================
+  // AUTHENTICATION — LOGIN STATE
+  // ==========================================
+
+  let appInitialized = false;
+
+  auth.onAuthStateChanged(async (user) => {
+    if (user) {
+      authSection.hidden = true;
+      appShell.hidden = false;
+
+      if (!appInitialized) {
+        appInitialized = true;
+        await initialize();
+      }
+
+    } else {
+      authSection.hidden = false;
+      appShell.hidden = true;
+    }
+  });
+
+})();
 
 // ==========================================
 // AUTHENTICATION — LOGOUT
