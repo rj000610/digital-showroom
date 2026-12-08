@@ -6,9 +6,9 @@
   // 1. CONFIGURATION
   // ==========================================
 
-  const GOOGLE_CLIENT_ID =
-    "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
+  const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
 
+  
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
   const DRIVE_FOLDER_NAME = "Digital Showroom Uploads";
   const DB_NAME = "DigitalShowroomDB";
