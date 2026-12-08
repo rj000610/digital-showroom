@@ -38,7 +38,6 @@
 
   let items = [];
   let activeTab = "all";
-
   let showroomData = null;
 
   const imageURLs = new Set();
@@ -75,13 +74,18 @@
         const response = await fetch(url);
 
         if (!response.ok) {
-          throw new Error(`Unable to load showroom data (${response.status}).`);
+          throw new Error(
+            `Unable to load showroom data (${response.status}).`
+          );
         }
 
         const text = await response.text();
         const data = JSON.parse(text);
 
-        if (data.type !== "digital-showroom" || !Array.isArray(data.items)) {
+        if (
+          data.type !== "digital-showroom" ||
+          !Array.isArray(data.items)
+        ) {
           throw new Error("Invalid showroom data.");
         }
 
@@ -97,7 +101,90 @@
   }
 
   // ==========================================
-  // 6. PROFILE
+  // 6. IMAGE URL MANAGEMENT
+  // ==========================================
+
+  function getDriveFileId(url) {
+    if (!url) return "";
+
+    try {
+      const parsed = new URL(url);
+
+      return (
+        parsed.searchParams.get("id") ||
+        parsed.pathname.match(/\/d\/([^/]+)/)?.[1] ||
+        ""
+      );
+
+    } catch {
+      return "";
+    }
+  }
+
+  function getImageCandidates(imageUrl, driveId) {
+    const id = driveId || getDriveFileId(imageUrl);
+
+    const candidates = [];
+
+    // First: Direct Google Drive image URL
+    if (id) {
+      candidates.push(
+        `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`
+      );
+    }
+
+    // Second: Original image URL
+    if (imageUrl) {
+      candidates.push(imageUrl);
+    }
+
+    // Third: Google Drive thumbnail
+    if (id) {
+      candidates.push(
+        `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`
+      );
+    }
+
+    return [...new Set(candidates)];
+  }
+
+  function applyImageFallback(
+    image,
+    candidates,
+    onUnavailable
+  ) {
+    let currentIndex = 0;
+
+    function tryNextImage() {
+      if (currentIndex >= candidates.length) {
+        if (onUnavailable) {
+          onUnavailable();
+        }
+
+        return;
+      }
+
+      const nextURL = candidates[currentIndex];
+      currentIndex++;
+
+      image.src = nextURL;
+    }
+
+    image.onerror = tryNextImage;
+
+    tryNextImage();
+  }
+
+  function clearImageURLs() {
+    imageURLs.forEach(url => {
+      URL.revokeObjectURL(url);
+    });
+
+    imageURLs.clear();
+  }
+
+  // ==========================================
+  // 7. PROFILE
   // ==========================================
 
   function loadProfile(data) {
@@ -109,29 +196,37 @@
     }
 
     if (profileImage && profile.imageUrl) {
-      profileImage.src = profile.imageUrl;
       profileImage.alt = profile.name
         ? `${profile.name}'s profile picture`
         : "Showroom profile picture";
 
-      profileImage.onerror = () => {
-        profileImage.removeAttribute("src");
-      };
+      const candidates = getImageCandidates(
+        profile.imageUrl,
+        profile.imageDriveId
+      );
+
+      applyImageFallback(
+        profileImage,
+        candidates,
+        () => {
+          profileImage.removeAttribute("src");
+        }
+      );
     }
   }
 
   // ==========================================
-  // 7. LOAD ITEMS
+  // 8. LOAD ITEMS
   // ==========================================
 
   function loadItems(data) {
     items = data.items.map(item => ({
       ...item,
-      imageUrl:
-        item.imageUrl ||
-        (item.imageDriveId
-          ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(item.imageDriveId)}&sz=w1600`
-          : "")
+
+      imageCandidates: getImageCandidates(
+        item.imageUrl,
+        item.imageDriveId
+      )
     }));
 
     populateCategories();
@@ -140,7 +235,7 @@
   }
 
   // ==========================================
-  // 8. STATISTICS
+  // 9. STATISTICS
   // ==========================================
 
   function updateStats() {
@@ -162,7 +257,7 @@
   }
 
   // ==========================================
-  // 9. CATEGORY FILTER
+  // 10. CATEGORY FILTER
   // ==========================================
 
   function populateCategories() {
@@ -189,11 +284,13 @@
     });
 
     categoryFilter.value =
-      uniqueCategories.includes(current) ? current : "all";
+      uniqueCategories.includes(current)
+        ? current
+        : "all";
   }
 
   // ==========================================
-  // 10. SEARCH, FILTER AND SORT
+  // 11. SEARCH, FILTER AND SORT
   // ==========================================
 
   function getVisibleItems() {
@@ -227,7 +324,9 @@
     }
 
     if (activeTab === "favorites") {
-      result = result.filter(item => item.favorite);
+      result = result.filter(
+        item => item.favorite
+      );
     }
 
     if (activeTab === "collections") {
@@ -246,44 +345,40 @@
       }
 
       const date = new Date(value).getTime();
+
       return Number.isFinite(date) ? date : 0;
     };
 
     switch (sortItems?.value) {
       case "oldest":
         result.sort(
-          (a, b) => getTime(a.createdAt) - getTime(b.createdAt)
+          (a, b) =>
+            getTime(a.createdAt) - getTime(b.createdAt)
         );
         break;
 
       case "az":
         result.sort(
-          (a, b) => (a.name || "").localeCompare(b.name || "")
+          (a, b) =>
+            (a.name || "").localeCompare(b.name || "")
         );
         break;
 
       case "za":
         result.sort(
-          (a, b) => (b.name || "").localeCompare(a.name || "")
+          (a, b) =>
+            (b.name || "").localeCompare(a.name || "")
         );
         break;
 
       default:
         result.sort(
-          (a, b) => getTime(b.createdAt) - getTime(a.createdAt)
+          (a, b) =>
+            getTime(b.createdAt) - getTime(a.createdAt)
         );
     }
 
     return result;
-  }
-
-  // ==========================================
-  // 11. IMAGE URL MANAGEMENT
-  // ==========================================
-
-  function clearImageURLs() {
-    imageURLs.forEach(url => URL.revokeObjectURL(url));
-    imageURLs.clear();
   }
 
   // ==========================================
@@ -305,18 +400,21 @@
       const imageWrap = document.createElement("div");
       imageWrap.className = "item-image-wrap";
 
-      if (item.imageUrl) {
+      if (item.imageCandidates.length > 0) {
         const image = document.createElement("img");
 
         image.className = "item-image";
-        image.src = item.imageUrl;
         image.alt = item.name || "Showroom item";
         image.loading = "lazy";
 
-        image.onerror = () => {
-          imageWrap.classList.add("image-unavailable");
-          image.remove();
-        };
+        applyImageFallback(
+          image,
+          item.imageCandidates,
+          () => {
+            imageWrap.classList.add("image-unavailable");
+            image.remove();
+          }
+        );
 
         imageWrap.appendChild(image);
       }
@@ -335,6 +433,7 @@
 
       const description = document.createElement("p");
       description.className = "item-description";
+
       description.textContent =
         item.description || "No description added yet.";
 
@@ -346,7 +445,8 @@
       category.textContent = item.category || "Other";
 
       const collection = document.createElement("span");
-      collection.textContent = item.collection || "Unsorted";
+      collection.textContent =
+        item.collection || "Unsorted";
 
       meta.append(category, collection);
 
@@ -367,11 +467,20 @@
   // 13. SEARCH EVENTS
   // ==========================================
 
-  searchInput?.addEventListener("input", renderGallery);
+  searchInput?.addEventListener(
+    "input",
+    renderGallery
+  );
 
-  categoryFilter?.addEventListener("change", renderGallery);
+  categoryFilter?.addEventListener(
+    "change",
+    renderGallery
+  );
 
-  sortItems?.addEventListener("change", renderGallery);
+  sortItems?.addEventListener(
+    "change",
+    renderGallery
+  );
 
   // ==========================================
   // 14. TAB NAVIGATION
@@ -402,7 +511,10 @@
   $$(".side-nav a").forEach(link => {
     link.addEventListener("click", () => {
       $$(".side-nav a").forEach(nav => {
-        nav.classList.toggle("active", nav === link);
+        nav.classList.toggle(
+          "active",
+          nav === link
+        );
       });
 
       const destination = link.getAttribute("href");
@@ -434,13 +546,17 @@
   function setTheme(theme) {
     const isDark = theme === "dark";
 
-    document.body.classList.toggle("dark-mode", isDark);
+    document.body.classList.toggle(
+      "dark-mode",
+      isDark
+    );
 
     document.documentElement.style.colorScheme =
       isDark ? "dark" : "light";
 
     if (themeToggle) {
-      themeToggle.textContent = isDark ? "☀" : "◐";
+      themeToggle.textContent =
+        isDark ? "☀" : "◐";
     }
 
     localStorage.setItem(THEME_KEY, theme);
@@ -453,7 +569,10 @@
     setTheme(isDark ? "light" : "dark");
   }
 
-  themeToggle?.addEventListener("click", toggleTheme);
+  themeToggle?.addEventListener(
+    "click",
+    toggleTheme
+  );
 
   // ==========================================
   // 17. ERROR DISPLAY
@@ -475,9 +594,17 @@
       emptyState.hidden = true;
     }
 
-    if (totalItems) totalItems.textContent = "0";
-    if (favorites) favorites.textContent = "0";
-    if (categories) categories.textContent = "0";
+    if (totalItems) {
+      totalItems.textContent = "0";
+    }
+
+    if (favorites) {
+      favorites.textContent = "0";
+    }
+
+    if (categories) {
+      categories.textContent = "0";
+    }
   }
 
   // ==========================================
@@ -496,10 +623,15 @@
       loadProfile(showroomData);
       loadItems(showroomData);
 
-      console.log("Public Visitor View initialized.");
+      console.log(
+        "Public Visitor View initialized."
+      );
 
     } catch (error) {
-      console.error("Visitor initialization error:", error);
+      console.error(
+        "Visitor initialization error:",
+        error
+      );
 
       showLoadError(
         "Unable to load this showroom. Please check the link or try again later."
