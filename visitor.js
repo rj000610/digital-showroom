@@ -9,6 +9,7 @@
   // ==========================================
 
   const THEME_KEY = "digitalShowroomTheme_v1";
+  const SHOWROOM_ID = "1C8mH3x3fnINXiBeC7eoZWgwwo3Fx7BwX";
 
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -40,27 +41,76 @@
   let activeTab = "all";
   let showroomData = null;
 
-  const imageURLs = new Set();
+  // ==========================================
+  // 4. BACKUP SHOWROOM DATA
+  // Used if Google Drive fetching fails
+  // ==========================================
+
+  const backupShowroomData = {
+    version: 1,
+    type: "digital-showroom",
+
+    profile: {
+      name: "Arjay Egoc",
+      imageUrl:
+        "https://drive.google.com/thumbnail?id=1650kOotaohMIefwJeHgG_pcHrmpBBYyu&sz=w1600",
+      imageDriveId:
+        "1650kOotaohMIefwJeHgG_pcHrmpBBYyu"
+    },
+
+    items: [
+      {
+        id: "2ce9d77d-292d-4e6f-b4ff-bf31a0bd7dec",
+        name: "SM Sini",
+        description: "",
+        category: "Personal",
+        collection: "",
+        favorite: false,
+        createdAt: 1796653947332,
+        imageDriveId: "1Y8n12t6tDjuVA_gp4xIa3kJPoNQM43On"
+      },
+      {
+        id: "2fe2ae6d-4e3f-43eb-9dc7-1a581f700015",
+        name: "Picture Party",
+        description:
+          "Photo of as celebrating Charismas party.",
+        category: "Personal",
+        collection: "Daily inspiration",
+        favorite: false,
+        createdAt: 1796653874404,
+        imageDriveId: "1ZxKEK51rWUqNgrmho6sPqANpkz8bV7IU"
+      },
+      {
+        id: "65365175-b3e1-4df7-8048-3b1a255c6fae",
+        name: "Picture Of SL",
+        description: "",
+        category: "Other",
+        collection: "",
+        favorite: false,
+        createdAt: 1796653655940,
+        imageDriveId: "1nhLOhfBpe-c85OSqvAsDrfvyp22nvois"
+      }
+    ]
+  };
 
   // ==========================================
-  // 4. SHOWROOM LINK
+  // 5. SHOWROOM LINK
   // ==========================================
 
   function getShowroomId() {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("showroom");
+    const params = new URLSearchParams(
+      window.location.search
+    );
+
+    return params.get("showroom") || SHOWROOM_ID;
   }
 
   // ==========================================
-  // 5. LOAD PUBLIC SHOWROOM DATA
+  // 6. FETCH PUBLIC SHOWROOM DATA
   // ==========================================
 
   async function fetchShowroomData() {
     const showroomId = getShowroomId();
-
-    if (!showroomId) {
-      throw new Error("Missing showroom ID in the link.");
-    }
 
     const urls = [
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(showroomId)}?alt=media`,
@@ -75,7 +125,7 @@
 
         if (!response.ok) {
           throw new Error(
-            `Unable to load showroom data (${response.status}).`
+            `Showroom request failed: ${response.status}`
           );
         }
 
@@ -89,19 +139,26 @@
           throw new Error("Invalid showroom data.");
         }
 
+        console.log("Live Google Drive data loaded.");
+
         return data;
 
       } catch (error) {
-        console.error("Showroom source error:", error);
+        console.warn("Google Drive fetch failed:", error);
         lastError = error;
       }
     }
 
-    throw lastError || new Error("Unable to load showroom.");
+    console.warn(
+      "Using backup showroom data instead.",
+      lastError
+    );
+
+    return backupShowroomData;
   }
 
   // ==========================================
-  // 6. IMAGE URL MANAGEMENT
+  // 7. IMAGE URL MANAGEMENT
   // ==========================================
 
   function getDriveFileId(url) {
@@ -126,19 +183,16 @@
 
     const candidates = [];
 
-    // First: Direct Google Drive image URL
     if (id) {
       candidates.push(
         `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`
       );
     }
 
-    // Second: Original image URL
     if (imageUrl) {
       candidates.push(imageUrl);
     }
 
-    // Third: Google Drive thumbnail
     if (id) {
       candidates.push(
         `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`
@@ -164,10 +218,8 @@
         return;
       }
 
-      const nextURL = candidates[currentIndex];
+      image.src = candidates[currentIndex];
       currentIndex++;
-
-      image.src = nextURL;
     }
 
     image.onerror = tryNextImage;
@@ -175,16 +227,8 @@
     tryNextImage();
   }
 
-  function clearImageURLs() {
-    imageURLs.forEach(url => {
-      URL.revokeObjectURL(url);
-    });
-
-    imageURLs.clear();
-  }
-
   // ==========================================
-  // 7. PROFILE
+  // 8. PROFILE
   // ==========================================
 
   function loadProfile(data) {
@@ -195,28 +239,30 @@
         profile.name || "Showroom Owner";
     }
 
-    if (profileImage && profile.imageUrl) {
-      profileImage.alt = profile.name
-        ? `${profile.name}'s profile picture`
-        : "Showroom profile picture";
-
+    if (profileImage) {
       const candidates = getImageCandidates(
         profile.imageUrl,
         profile.imageDriveId
       );
 
-      applyImageFallback(
-        profileImage,
-        candidates,
-        () => {
-          profileImage.removeAttribute("src");
-        }
-      );
+      if (candidates.length) {
+        profileImage.alt = profile.name
+          ? `${profile.name}'s profile picture`
+          : "Showroom profile picture";
+
+        applyImageFallback(
+          profileImage,
+          candidates,
+          () => {
+            profileImage.removeAttribute("src");
+          }
+        );
+      }
     }
   }
 
   // ==========================================
-  // 8. LOAD ITEMS
+  // 9. LOAD ITEMS
   // ==========================================
 
   function loadItems(data) {
@@ -235,7 +281,7 @@
   }
 
   // ==========================================
-  // 9. STATISTICS
+  // 10. STATISTICS
   // ==========================================
 
   function updateStats() {
@@ -257,7 +303,7 @@
   }
 
   // ==========================================
-  // 10. CATEGORY FILTER
+  // 11. CATEGORY FILTER
   // ==========================================
 
   function populateCategories() {
@@ -290,7 +336,7 @@
   }
 
   // ==========================================
-  // 11. SEARCH, FILTER AND SORT
+  // 12. SEARCH, FILTER AND SORT
   // ==========================================
 
   function getVisibleItems() {
@@ -382,7 +428,7 @@
   }
 
   // ==========================================
-  // 12. GALLERY
+  // 13. GALLERY
   // ==========================================
 
   function renderGallery() {
@@ -407,6 +453,8 @@
         image.alt = item.name || "Showroom item";
         image.loading = "lazy";
 
+        imageWrap.appendChild(image);
+
         applyImageFallback(
           image,
           item.imageCandidates,
@@ -415,8 +463,6 @@
             image.remove();
           }
         );
-
-        imageWrap.appendChild(image);
       }
 
       // Card content
@@ -464,7 +510,7 @@
   }
 
   // ==========================================
-  // 13. SEARCH EVENTS
+  // 14. SEARCH EVENTS
   // ==========================================
 
   searchInput?.addEventListener(
@@ -483,7 +529,7 @@
   );
 
   // ==========================================
-  // 14. TAB NAVIGATION
+  // 15. TAB NAVIGATION
   // ==========================================
 
   $$("[data-filter]").forEach(button => {
@@ -505,7 +551,7 @@
   }
 
   // ==========================================
-  // 15. SIDEBAR NAVIGATION
+  // 16. SIDEBAR NAVIGATION
   // ==========================================
 
   $$(".side-nav a").forEach(link => {
@@ -540,7 +586,7 @@
   });
 
   // ==========================================
-  // 16. DARK MODE
+  // 17. DARK MODE
   // ==========================================
 
   function setTheme(theme) {
@@ -575,7 +621,7 @@
   );
 
   // ==========================================
-  // 17. ERROR DISPLAY
+  // 18. ERROR DISPLAY
   // ==========================================
 
   function showLoadError(message) {
@@ -608,7 +654,7 @@
   }
 
   // ==========================================
-  // 18. INITIALIZATION
+  // 19. INITIALIZATION
   // ==========================================
 
   async function initialize() {
@@ -624,7 +670,8 @@
       loadItems(showroomData);
 
       console.log(
-        "Public Visitor View initialized."
+        "Public Visitor View initialized.",
+        showroomData
       );
 
     } catch (error) {
@@ -642,11 +689,11 @@
   initialize();
 
   // ==========================================
-  // 19. CLEANUP
+  // 20. CLEANUP
   // ==========================================
 
   window.addEventListener("pagehide", () => {
-    clearImageURLs();
+    // No temporary image URLs to clean up.
   });
 
 })();
