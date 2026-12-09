@@ -1,37 +1,40 @@
-/* DIGITAL SHOWROOM — IndexedDB + Google Drive */
+
+/* DIGITAL SHOWROOM — IndexedDB + Firebase + Google Drive */
 (() => {
   "use strict";
-
-  const firebaseConfig = {
-  apiKey: "AIzaSyCToOK7saLVqNOw9ctJuAkhbotqZs2TgmA",
-  authDomain: "digital-showroom-838e2.firebaseapp.com",
-  projectId: "digital-showroom-838e2",
-  storageBucket: "digital-showroom-838e2.firebasestorage.app",
-  messagingSenderId: "82566908680",
-  appId: "1:82566908680:web:d7e407445a4da15abbbabd",
-  measurementId: "G-MLFYEFD239"
-};
-
-firebase.initializeApp(firebaseConfig);
-
-const auth = firebase.auth();
-const firestore = firebase.firestore();
 
   // ==========================================
   // 1. CONFIGURATION
   // ==========================================
 
-  const GOOGLE_CLIENT_ID = "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
+  const firebaseConfig = {
+    apiKey: "AIzaSyCToOK7saLVqNOw9ctJuAkhbotqZs2TgmA",
+    authDomain: "digital-showroom-838e2.firebaseapp.com",
+    projectId: "digital-showroom-838e2",
+    storageBucket: "digital-showroom-838e2.firebasestorage.app",
+    messagingSenderId: "82566908680",
+    appId: "1:82566908680:web:d7e407445a4da15abbbabd",
+    measurementId: "G-MLFYEFD239"
+  };
+
+  const GOOGLE_CLIENT_ID =
+    "225519611551-ak5ebt0ns9pe78fsnmll6pjugtuo0fmj.apps.googleusercontent.com";
 
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
   const DRIVE_FOLDER_NAME = "Digital Showroom Uploads";
+
   const DB_NAME = "DigitalShowroomDB";
   const DB_VERSION = 1;
+
   const ITEMS_PER_PAGE = 6;
 
   const STORAGE_KEY = "digitalShowroomItems_v1";
   const PROFILE_KEY = "digitalShowroomProfile_v1";
   const THEME_KEY = "digitalShowroomTheme_v1";
+
+  // ==========================================
+  // 2. SELECTORS
+  // ==========================================
 
   const $ = (selector, root = document) =>
     root.querySelector(selector);
@@ -40,7 +43,33 @@ const firestore = firebase.firestore();
     [...root.querySelectorAll(selector)];
 
   // ==========================================
-  // 2. ELEMENTS
+  // 3. FIREBASE INITIALIZATION
+  // ==========================================
+
+  let auth = null;
+  let firestore = null;
+  let firebaseReady = false;
+
+  try {
+    if (!window.firebase) {
+      throw new Error("Firebase SDK could not be loaded.");
+    }
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    auth = firebase.auth();
+    firestore = firebase.firestore();
+
+    firebaseReady = true;
+
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+  }
+
+  // ==========================================
+  // 4. ELEMENTS
   // ==========================================
 
   const gallery = $("#imageGallery");
@@ -48,49 +77,111 @@ const firestore = firebase.firestore();
   const categoryFilter = $("#categoryFilter");
   const sortItems = $("#sortItems");
   const emptyState = $("#emptyState");
+
   const itemModal = $("#itemModal");
   const itemForm = $("#itemForm");
   const imageViewer = $("#imageViewer");
   const toast = $("#toast");
-  const connectDriveButton = $("#connectDriveButton");
 
   const authSection = $("#authSection");
   const appShell = $("#appShell");
 
-  // Initial screen visibility
-  authSection.hidden = false;
-  appShell.hidden = true;
+  const loginForm = $("#loginForm");
+  const registerForm = $("#registerForm");
 
-const loginForm = $("#loginForm");
-const registerForm = $("#registerForm");
+  const loginEmail = $("#loginEmail");
+  const loginPassword = $("#loginPassword");
 
-const loginEmail = $("#loginEmail");
-const loginPassword = $("#loginPassword");
+  const registerName = $("#registerName");
+  const registerEmail = $("#registerEmail");
+  const registerPassword = $("#registerPassword");
 
-const registerName = $("#registerName");
-const registerEmail = $("#registerEmail");
-const registerPassword = $("#registerPassword");
+  const authMessage = $("#authMessage");
+  const logoutButton = $("#logoutButton");
 
-const authMessage = $("#authMessage");
-const logoutButton = $("#logoutButton");
+  const connectDriveButton = $("#connectDriveButton");
+  const shareShowroomButton = $("#shareShowroomButton");
 
+  // ==========================================
+  // 5. APPLICATION STATE
+  // ==========================================
 
-  let db;
+  let db = null;
   let items = [];
+
   let currentTab = "all";
   let currentPage = 1;
+
   let pendingImage = null;
   let profileImageBlob = null;
   let profileDriveId = null;
+
   let googleAccessToken = null;
   let googleDriveFolderId = null;
   let tokenClient = null;
-  let toastTimer;
 
-  const imageURLs = new Set();
+  let toastTimer = null;
+  let initialized = false;
+
+  const galleryURLs = new Set();
+  const temporaryURLs = new Set();
 
   // ==========================================
-  // 3. INDEXEDDB
+  // 6. IMAGE URL MANAGEMENT
+  // ==========================================
+
+  function createImageURL(blob, collection = temporaryURLs) {
+    if (!blob) return "";
+
+    const url = URL.createObjectURL(blob);
+    collection.add(url);
+
+    return url;
+  }
+
+  function revokeURLs(collection) {
+    collection.forEach(url => URL.revokeObjectURL(url));
+    collection.clear();
+  }
+
+  function clearGalleryURLs() {
+    revokeURLs(galleryURLs);
+  }
+
+  window.addEventListener("beforeunload", () => {
+    clearGalleryURLs();
+    revokeURLs(temporaryURLs);
+  });
+
+  // ==========================================
+  // 7. TOAST AND TEXT
+  // ==========================================
+
+  function showToast(message) {
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+    }, 3000);
+  }
+
+  function safeText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  // ==========================================
+  // 8. INDEXEDDB
   // ==========================================
 
   function openDatabase() {
@@ -113,18 +204,36 @@ const logoutButton = $("#logoutButton");
         }
       };
 
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+
+      request.onerror = () => {
+        reject(request.error);
+      };
+
+      request.onblocked = () => {
+        reject(new Error("Database upgrade is blocked."));
+      };
     });
   }
 
-  function dbRequest(store, mode, action) {
+  function dbRequest(storeName, mode, action) {
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction(store, mode);
-      const request = action(transaction.objectStore(store));
+      if (!db) {
+        reject(new Error("Database is not ready."));
+        return;
+      }
+
+      const transaction = db.transaction(storeName, mode);
+      const request = action(transaction.objectStore(storeName));
 
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
+
+      transaction.onabort = () => {
+        reject(transaction.error || new Error("Database transaction failed."));
+      };
     });
   }
 
@@ -146,7 +255,7 @@ const logoutButton = $("#logoutButton");
     );
 
   // ==========================================
-  // 4. IMAGE OPTIMIZATION
+  // 9. IMAGE OPTIMIZATION
   // ==========================================
 
   async function optimizeImage(file) {
@@ -158,9 +267,14 @@ const logoutButton = $("#logoutButton");
       throw new Error("Image must be smaller than 20 MB.");
     }
 
+    if (!window.createImageBitmap) {
+      throw new Error("Your browser does not support image optimization.");
+    }
+
     const bitmap = await createImageBitmap(file);
 
     const maxSize = 1800;
+
     const scale = Math.min(
       1,
       maxSize / Math.max(bitmap.width, bitmap.height)
@@ -168,10 +282,15 @@ const logoutButton = $("#logoutButton");
 
     const canvas = document.createElement("canvas");
 
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 
     const context = canvas.getContext("2d");
+
+    if (!context) {
+      bitmap.close();
+      throw new Error("Could not process the image.");
+    }
 
     context.drawImage(
       bitmap,
@@ -184,35 +303,124 @@ const logoutButton = $("#logoutButton");
     bitmap.close();
 
     return new Promise((resolve, reject) => {
-      canvas.toBlob(
-        blob => {
-          if (!blob) {
-            reject(new Error("Image optimization failed."));
-            return;
-          }
+      canvas.toBlob(blob => {
+        if (!blob) {
+          reject(new Error("Image optimization failed."));
+          return;
+        }
 
-          resolve(blob);
-        },
-        "image/webp",
-        0.82
-      );
+        resolve(blob);
+      }, "image/webp", 0.82);
     });
   }
 
-  function imageURL(blob) {
-    if (!blob) return "";
-    const url = URL.createObjectURL(blob);
-    imageURLs.add(url);
-    return url;
+  // ==========================================
+  // 10. SAMPLE ITEMS
+  // ==========================================
+
+  function placeholderArt(title, color = "#e9eaff") {
+    const safe = String(title).replace(/[<>&"]/g, "");
+
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg"
+        width="800" height="560">
+        <rect width="800" height="560" fill="${color}"/>
+        <text x="50%" y="50%" text-anchor="middle"
+          font-size="38" fill="#515a91">${safe}</text>
+      </svg>
+    `;
+
+    return new Blob([svg], {
+      type: "image/svg+xml"
+    });
   }
 
-  function revokeImageURLs() {
-    imageURLs.forEach(url => URL.revokeObjectURL(url));
-    imageURLs.clear();
+  const sampleItems = [
+    {
+      id: "sample-1",
+      name: "Creative workspace",
+      description: "A little inspiration for my everyday projects.",
+      category: "Personal",
+      collection: "Daily inspiration",
+      favorite: true,
+      imageBlob: placeholderArt("Creative workspace"),
+      createdAt: 3
+    },
+    {
+      id: "sample-2",
+      name: "Art study",
+      description: "A visual study and a work in progress.",
+      category: "Art",
+      collection: "Creative works",
+      favorite: false,
+      imageBlob: placeholderArt("Art study", "#f4e9e5"),
+      createdAt: 2
+    },
+    {
+      id: "sample-3",
+      name: "Collectible piece",
+      description: "A special piece from my personal collection.",
+      category: "Collectibles",
+      collection: "My collection",
+      favorite: true,
+      imageBlob: placeholderArt("Collectible piece", "#e5f0eb"),
+      createdAt: 1
+    }
+  ];
+
+  // ==========================================
+  // 11. OLD DATA MIGRATION
+  // ==========================================
+
+  async function migrateOldItems() {
+    const existing = await getAllItems();
+
+    if (existing.length) {
+      return existing;
+    }
+
+    let oldItems = [];
+
+    try {
+      oldItems = JSON.parse(
+        localStorage.getItem(STORAGE_KEY) || "[]"
+      );
+    } catch (error) {
+      console.warn("Old item data could not be read.", error);
+    }
+
+    if (Array.isArray(oldItems) && oldItems.length) {
+      for (const item of oldItems) {
+        if (item.image && item.image.startsWith("data:")) {
+          try {
+            const response = await fetch(item.image);
+            item.imageBlob = await response.blob();
+          } catch (error) {
+            console.warn("Could not migrate an old image.", error);
+          }
+        }
+
+        delete item.image;
+
+        if (!item.id) {
+          item.id = crypto.randomUUID();
+        }
+
+        await putItem(item);
+      }
+
+      return getAllItems();
+    }
+
+    for (const item of sampleItems) {
+      await putItem(item);
+    }
+
+    return getAllItems();
   }
 
   // ==========================================
-  // 5. GOOGLE DRIVE AUTHENTICATION
+  // 12. GOOGLE DRIVE AUTHENTICATION
   // ==========================================
 
   function connectGoogleDrive() {
@@ -239,13 +447,13 @@ const logoutButton = $("#logoutButton");
 
           showToast("Google Drive connected successfully.");
         } catch (error) {
-          console.error(error);
+          console.error("Google Drive error:", error);
           showToast(error.message);
         }
       },
 
       error_callback: error => {
-        console.error(error);
+        console.error("Google OAuth error:", error);
         showToast("Google authentication was interrupted.");
       }
     });
@@ -273,7 +481,9 @@ const logoutButton = $("#logoutButton");
 
     if (!response.ok) {
       const error = await response.text();
-      console.error("Drive API:", error);
+
+      console.error("Google Drive API error:", error);
+
       throw new Error("Google Drive request failed.");
     }
 
@@ -281,10 +491,12 @@ const logoutButton = $("#logoutButton");
   }
 
   // ==========================================
-  // 6. GOOGLE DRIVE FOLDER
+  // 13. GOOGLE DRIVE FOLDER
   // ==========================================
 
   async function ensureDriveFolder() {
+    if (googleDriveFolderId) return;
+
     const query =
       `name='${DRIVE_FOLDER_NAME}' and ` +
       "mimeType='application/vnd.google-apps.folder' and trashed=false";
@@ -315,16 +527,19 @@ const logoutButton = $("#logoutButton");
       );
 
       const folder = await createResponse.json();
+
       googleDriveFolderId = folder.id;
     }
 
-    await putSetting("driveFolderId", googleDriveFolderId);
+    if (!googleDriveFolderId) {
+      throw new Error("Could not create or find your Drive folder.");
+    }
 
-    console.log("Google Drive folder connected.");
+    await putSetting("driveFolderId", googleDriveFolderId);
   }
 
   // ==========================================
-  // 7. UPLOAD IMAGE TO GOOGLE DRIVE
+  // 14. GOOGLE DRIVE UPLOAD
   // ==========================================
 
   async function uploadToDrive(blob, filename) {
@@ -369,7 +584,7 @@ const logoutButton = $("#logoutButton");
   }
 
   // ==========================================
-  // 8. RETRIEVE PRIVATE DRIVE IMAGES
+  // 15. GOOGLE DRIVE IMAGE RETRIEVAL
   // ==========================================
 
   async function retrieveDriveImage(fileId) {
@@ -388,7 +603,9 @@ const logoutButton = $("#logoutButton");
         const blob = await retrieveDriveImage(item.imageDriveId);
 
         item.imageBlob = blob;
+
         await putItem(item);
+
       } catch (error) {
         console.error("Image retrieval failed:", item.name, error);
       }
@@ -397,11 +614,14 @@ const logoutButton = $("#logoutButton");
     if (profileDriveId && !profileImageBlob) {
       try {
         profileImageBlob = await retrieveDriveImage(profileDriveId);
+
         await putSetting("profileImage", profileImageBlob);
 
-        $("#profileImage").src = imageURL(profileImageBlob);
+        $("#profileImage").src =
+          createImageURL(profileImageBlob);
+
       } catch (error) {
-        console.error("Profile retrieval failed:", error);
+        console.error("Profile image retrieval failed:", error);
       }
     }
 
@@ -409,118 +629,7 @@ const logoutButton = $("#logoutButton");
   }
 
   // ==========================================
-  // 9. SAMPLE ITEMS AND MIGRATION
-  // ==========================================
-
-  function placeholderArt(title, color = "#e9eaff") {
-    const safe = String(title).replace(/[<>&"]/g, "");
-
-    const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg"
-      width="800" height="560">
-        <rect width="800" height="560" fill="${color}"/>
-        <text x="50%" y="50%" text-anchor="middle"
-        font-size="38" fill="#515a91">${safe}</text>
-      </svg>
-    `;
-
-    return new Blob([svg], {
-      type: "image/svg+xml"
-    });
-  }
-
-  const sampleItems = [
-    {
-      id: "sample-1",
-      name: "Creative workspace",
-      description: "A little inspiration for my everyday projects.",
-      category: "Personal",
-      collection: "Daily inspiration",
-      favorite: true,
-      imageBlob: placeholderArt("Creative workspace"),
-      createdAt: 3
-    },
-    {
-      id: "sample-2",
-      name: "Art study",
-      description: "A visual study and a work in progress.",
-      category: "Art",
-      collection: "Creative works",
-      favorite: false,
-      imageBlob: placeholderArt("Art study", "#f4e9e5"),
-      createdAt: 2
-    },
-    {
-      id: "sample-3",
-      name: "Collectible piece",
-      description: "A special piece from my personal collection.",
-      category: "Collectibles",
-      collection: "My collection",
-      favorite: true,
-      imageBlob: placeholderArt("Collectible piece", "#e5f0eb"),
-      createdAt: 1
-    }
-  ];
-
-  async function migrateOldItems() {
-    const existing = await getAllItems();
-
-    if (existing.length) return existing;
-
-    let oldItems = [];
-
-    try {
-      oldItems = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    } catch {}
-
-    if (oldItems.length) {
-      for (const item of oldItems) {
-        if (item.image?.startsWith("data:")) {
-          const response = await fetch(item.image);
-          item.imageBlob = await response.blob();
-        }
-
-        delete item.image;
-        await putItem(item);
-      }
-
-      return getAllItems();
-    }
-
-    for (const item of sampleItems) {
-      await putItem(item);
-    }
-
-    return getAllItems();
-  }
-
-  // ==========================================
-  // 10. TOAST AND TEXT
-  // ==========================================
-
-  function showToast(message) {
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(toastTimer);
-
-    toastTimer = setTimeout(() => {
-      toast.classList.remove("show");
-    }, 3000);
-  }
-
-  function safeText(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-  }
-
-  // ==========================================
-  // 11. GALLERY
+  // 16. GALLERY STATISTICS
   // ==========================================
 
   function updateStats() {
@@ -535,17 +644,23 @@ const logoutButton = $("#logoutButton");
     $("#allTabCount").textContent = items.length;
   }
 
+  // ==========================================
+  // 17. FILTER AND SORT
+  // ==========================================
+
   function getVisibleItems() {
     const term = searchInput.value.trim().toLowerCase();
     const category = categoryFilter.value;
 
     let result = items.filter(item => {
-      const matchesTerm = [
+      const searchableText = [
         item.name,
         item.description,
         item.category,
         item.collection
-      ].join(" ").toLowerCase().includes(term);
+      ].join(" ").toLowerCase();
+
+      const matchesTerm = searchableText.includes(term);
 
       const matchesCategory =
         category === "all" || item.category === category;
@@ -563,12 +678,15 @@ const logoutButton = $("#logoutButton");
       case "oldest":
         result.sort((a, b) => a.createdAt - b.createdAt);
         break;
+
       case "az":
         result.sort((a, b) => a.name.localeCompare(b.name));
         break;
+
       case "za":
         result.sort((a, b) => b.name.localeCompare(a.name));
         break;
+
       default:
         result.sort((a, b) => b.createdAt - a.createdAt);
     }
@@ -576,8 +694,12 @@ const logoutButton = $("#logoutButton");
     return result;
   }
 
+  // ==========================================
+  // 18. RENDER GALLERY
+  // ==========================================
+
   async function renderGallery() {
-    revokeImageURLs();
+    clearGalleryURLs();
 
     const filtered = getVisibleItems();
 
@@ -595,47 +717,71 @@ const logoutButton = $("#logoutButton");
       start + ITEMS_PER_PAGE
     );
 
-    const cards = await Promise.all(pageItems.map(async item => {
-      let src = "";
-
-      if (item.imageBlob) {
-        src = imageURL(item.imageBlob);
-      }
+    const cards = pageItems.map(item => {
+      const src = item.imageBlob
+        ? createImageURL(item.imageBlob, galleryURLs)
+        : "";
 
       return `
         <article class="item-card" data-id="${safeText(item.id)}">
+
           <div class="item-image-wrap"
-            data-action="view" data-id="${safeText(item.id)}">
-            <img class="item-image"
+            data-action="view"
+            data-id="${safeText(item.id)}">
+
+            <img
+              class="item-image"
               src="${src}"
               alt="${safeText(item.name)}"
-              loading="lazy">
+              loading="lazy"
+            >
           </div>
 
           <div class="item-card-body">
+
             <div class="item-card-top">
+
               <h3>${safeText(item.name)}</h3>
 
               <div class="card-actions">
-                <button class="favorite-button
-                  ${item.favorite ? "is-favorite" : ""}"
-                  data-action="favorite"
-                  data-id="${safeText(item.id)}">
-                  ${item.favorite ? "♥" : "♡"}
-                </button>
 
-                <button class="card-menu-button"
+                <button
+                  class="favorite-button ${item.favorite ? "is-favorite" : ""}"
+                  type="button"
+                  data-action="favorite"
+                  data-id="${safeText(item.id)}"
+                  aria-label="Toggle favorite"
+                >${item.favorite ? "♥" : "♡"}</button>
+
+                <button
+                  class="card-menu-button"
+                  type="button"
                   data-action="menu"
-                  data-id="${safeText(item.id)}">•••</button>
+                  data-id="${safeText(item.id)}"
+                  aria-label="Item menu"
+                >•••</button>
 
                 <div class="dropdown-menu"
                   data-menu="${safeText(item.id)}">
-                  <button data-action="details"
-                    data-id="${safeText(item.id)}">View details</button>
-                  <button data-action="edit"
-                    data-id="${safeText(item.id)}">Edit item</button>
-                  <button data-action="delete"
-                    data-id="${safeText(item.id)}">Delete item</button>
+
+                  <button type="button"
+                    data-action="details"
+                    data-id="${safeText(item.id)}">
+                    View details
+                  </button>
+
+                  <button type="button"
+                    data-action="edit"
+                    data-id="${safeText(item.id)}">
+                    Edit item
+                  </button>
+
+                  <button type="button"
+                    data-action="delete"
+                    data-id="${safeText(item.id)}">
+                    Delete item
+                  </button>
+
                 </div>
               </div>
             </div>
@@ -648,12 +794,16 @@ const logoutButton = $("#logoutButton");
               <span class="category-pill">
                 ${safeText(item.category)}
               </span>
-              <span>${safeText(item.collection || "Unsorted")}</span>
+
+              <span>
+                ${safeText(item.collection || "Unsorted")}
+              </span>
             </div>
+
           </div>
         </article>
       `;
-    }));
+    });
 
     gallery.innerHTML = cards.join("");
 
@@ -679,14 +829,19 @@ const logoutButton = $("#logoutButton");
   }
 
   // ==========================================
-  // 12. MODALS
+  // 19. MODALS
   // ==========================================
 
   function openModal(modal) {
+    if (!modal) return;
+
     modal.classList.add("show");
     modal.setAttribute("aria-hidden", "false");
 
-    const input = $("input:not([type=hidden]), textarea, select", modal);
+    const input = $(
+      "input:not([type=hidden]), textarea, select",
+      modal
+    );
 
     if (input) {
       setTimeout(() => input.focus(), 50);
@@ -694,6 +849,8 @@ const logoutButton = $("#logoutButton");
   }
 
   function closeModal(modal) {
+    if (!modal) return;
+
     modal.classList.remove("show");
     modal.setAttribute("aria-hidden", "true");
   }
@@ -702,6 +859,7 @@ const logoutButton = $("#logoutButton");
     itemForm.reset();
 
     $("#itemId").value = item?.id || "";
+
     $("#modalTitle").textContent =
       item ? "Edit item" : "Add a new item";
 
@@ -719,14 +877,17 @@ const logoutButton = $("#logoutButton");
     $("#imagePreviewWrap").hidden = !pendingImage;
 
     if (pendingImage) {
-      $("#imagePreview").src = imageURL(pendingImage);
+      $("#imagePreview").src =
+        createImageURL(pendingImage);
+    } else {
+      $("#imagePreview").removeAttribute("src");
     }
 
     openModal(itemModal);
   }
 
   // ==========================================
-  // 13. IMAGE SELECTION
+  // 20. IMAGE SELECTION
   // ==========================================
 
   $("#itemImage").addEventListener("change", async event => {
@@ -737,10 +898,13 @@ const logoutButton = $("#logoutButton");
     try {
       pendingImage = await optimizeImage(file);
 
-      $("#imagePreview").src = imageURL(pendingImage);
+      $("#imagePreview").src =
+        createImageURL(pendingImage);
+
       $("#imagePreviewWrap").hidden = false;
 
       showToast("Image optimized successfully.");
+
     } catch (error) {
       showToast(error.message);
       event.target.value = "";
@@ -748,17 +912,19 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // 14. SAVE ITEM
+  // 21. SAVE ITEM
   // ==========================================
 
   itemForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     const button = $("#saveItemButton");
+
     button.disabled = true;
 
     try {
       const id = $("#itemId").value;
+
       const existing = items.find(item => item.id === id);
 
       const name = $("#itemName").value.trim();
@@ -767,7 +933,9 @@ const logoutButton = $("#logoutButton");
         throw new Error("Please enter an item name.");
       }
 
-      const blob = pendingImage || existing?.imageBlob ||
+      const blob =
+        pendingImage ||
+        existing?.imageBlob ||
         placeholderArt(name);
 
       const newItem = {
@@ -785,21 +953,9 @@ const logoutButton = $("#logoutButton");
       // Save locally first.
       await putItem(newItem);
 
-      // Upload image if Google Drive is connected.
-      if (googleAccessToken && pendingImage) {
-        showToast("Uploading image to Google Drive...");
-
-        const uploaded = await uploadToDrive(
-          blob,
-          `${newItem.id}.webp`
-        );
-
-        newItem.imageDriveId = uploaded.id;
-
-        await putItem(newItem);
-      }
-
-      const index = items.findIndex(item => item.id === newItem.id);
+      const index = items.findIndex(
+        item => item.id === newItem.id
+      );
 
       if (index >= 0) {
         items[index] = newItem;
@@ -807,27 +963,51 @@ const logoutButton = $("#logoutButton");
         items.unshift(newItem);
       }
 
+      closeModal(itemModal);
+
       pendingImage = null;
 
-      closeModal(itemModal);
       resetAndRender();
 
-      showToast(
-        newItem.imageDriveId
-          ? "Item saved and uploaded to Google Drive."
-          : "Item saved locally. Connect Drive to upload online."
-      );
+      // Google Drive upload is optional.
+      if (googleAccessToken && newItem.imageBlob) {
+        try {
+          showToast("Uploading image to Google Drive...");
+
+          const uploaded = await uploadToDrive(
+            newItem.imageBlob,
+            `${newItem.id}.webp`
+          );
+
+          newItem.imageDriveId = uploaded.id;
+
+          await putItem(newItem);
+
+          showToast("Item saved and uploaded to Google Drive.");
+
+        } catch (driveError) {
+          console.error("Drive upload failed:", driveError);
+
+          showToast(
+            "Item saved locally, but Drive upload failed."
+          );
+        }
+      } else {
+        showToast("Item saved successfully.");
+      }
 
     } catch (error) {
-      console.error(error);
+      console.error("Save item error:", error);
+
       showToast(error.message || "Could not save item.");
+
     } finally {
       button.disabled = false;
     }
   });
 
   // ==========================================
-  // 15. GALLERY ACTIONS
+  // 22. GALLERY ACTIONS
   // ==========================================
 
   gallery.addEventListener("click", async event => {
@@ -845,7 +1025,9 @@ const logoutButton = $("#logoutButton");
       const menu = $(`[data-menu="${CSS.escape(id)}"]`, gallery);
 
       $$(".dropdown-menu", gallery).forEach(other => {
-        if (other !== menu) other.classList.remove("open");
+        if (other !== menu) {
+          other.classList.remove("open");
+        }
       });
 
       menu?.classList.toggle("open");
@@ -855,14 +1037,16 @@ const logoutButton = $("#logoutButton");
       item.favorite = !item.favorite;
 
       await putItem(item);
+
       resetAndRender();
     }
 
     if (action === "view") {
-      $("#largeImage").src = item.imageBlob
-        ? imageURL(item.imageBlob)
+      const src = item.imageBlob
+        ? createImageURL(item.imageBlob)
         : "";
 
+      $("#largeImage").src = src;
       $("#largeImage").alt = item.name;
       $("#imageCaption").textContent = item.name;
 
@@ -878,12 +1062,15 @@ const logoutButton = $("#logoutButton");
       $("#detailsTitle").textContent = item.name;
 
       const src = item.imageBlob
-        ? imageURL(item.imageBlob)
+        ? createImageURL(item.imageBlob)
         : "";
 
       $("#detailsContent").innerHTML = `
-        <img class="details-image" src="${src}"
-          alt="${safeText(item.name)}">
+        <img
+          class="details-image"
+          src="${src}"
+          alt="${safeText(item.name)}"
+        >
 
         <p class="details-copy">
           ${safeText(item.description || "No description.")}
@@ -907,6 +1094,7 @@ const logoutButton = $("#logoutButton");
         items = items.filter(entry => entry.id !== id);
 
         resetAndRender();
+
         showToast("Item deleted.");
       }
     }
@@ -921,15 +1109,12 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // 16. SEARCH, FILTER AND SORT
+  // 23. SEARCH, FILTER AND SORT
   // ==========================================
 
-  [searchInput, categoryFilter, sortItems].forEach(control => {
-    control.addEventListener(
-      control === searchInput ? "input" : "change",
-      resetAndRender
-    );
-  });
+  searchInput.addEventListener("input", resetAndRender);
+  categoryFilter.addEventListener("change", resetAndRender);
+  sortItems.addEventListener("change", resetAndRender);
 
   $$(".tab-button").forEach(button => {
     button.addEventListener("click", () => {
@@ -939,12 +1124,17 @@ const logoutButton = $("#logoutButton");
         const active = tab === button;
 
         tab.classList.toggle("active", active);
-        tab.setAttribute("aria-selected", String(active));
+
+        tab.setAttribute(
+          "aria-selected",
+          String(active)
+        );
       });
 
       $("#sectionTitle").textContent =
         currentTab === "all" ? "My items" :
-        currentTab === "collections" ? "Collections" : "Favorites";
+        currentTab === "collections" ? "Collections" :
+        "Favorites";
 
       $("#sectionSubtitle").textContent =
         currentTab === "collections"
@@ -956,6 +1146,10 @@ const logoutButton = $("#logoutButton");
       resetAndRender();
     });
   });
+
+  // ==========================================
+  // 24. PAGINATION
+  // ==========================================
 
   $("#prevPage").addEventListener("click", () => {
     if (currentPage > 1) {
@@ -977,7 +1171,7 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // 17. BUTTONS AND MODALS
+  // 25. BUTTONS AND MODALS
   // ==========================================
 
   $("#addItemTopButton").addEventListener("click", () =>
@@ -993,14 +1187,16 @@ const logoutButton = $("#logoutButton");
   );
 
   $$("[data-close-modal]").forEach(button => {
-    button.addEventListener("click", () =>
-      closeModal(button.closest(".modal-backdrop"))
-    );
+    button.addEventListener("click", () => {
+      closeModal(button.closest(".modal-backdrop"));
+    });
   });
 
   $$(".modal-backdrop").forEach(backdrop => {
     backdrop.addEventListener("click", event => {
-      if (event.target === backdrop) closeModal(backdrop);
+      if (event.target === backdrop) {
+        closeModal(backdrop);
+      }
     });
   });
 
@@ -1017,16 +1213,17 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // 18. DARK MODE
+  // 26. DARK MODE
   // ==========================================
 
   function setTheme(theme) {
-    document.body.classList.toggle("dark-mode", theme === "dark");
+    const dark = theme === "dark";
 
-    localStorage.setItem(THEME_KEY, theme);
+    document.body.classList.toggle("dark-mode", dark);
 
-    $("#themeToggle").textContent =
-      theme === "dark" ? "☀" : "◐";
+    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+
+    $("#themeToggle").textContent = dark ? "☀" : "◐";
   }
 
   setTheme(localStorage.getItem(THEME_KEY) || "light");
@@ -1043,7 +1240,7 @@ const logoutButton = $("#logoutButton");
   $("#sidebarThemeButton").addEventListener("click", toggleTheme);
 
   // ==========================================
-  // 19. PROFILE
+  // 27. PROFILE
   // ==========================================
 
   async function loadProfile() {
@@ -1060,15 +1257,17 @@ const logoutButton = $("#logoutButton");
 
     if (savedImage?.value) {
       profileImageBlob = savedImage.value;
-      $("#profileImage").src = imageURL(profileImageBlob);
+
+      $("#profileImage").src =
+        createImageURL(profileImageBlob);
     }
 
     profileDriveId = profile.imageDriveId || null;
   }
 
-  $("#editProfileButton").addEventListener("click", () =>
-    openModal($("#profileModal"))
-  );
+  $("#editProfileButton").addEventListener("click", () => {
+    openModal($("#profileModal"));
+  });
 
   $("#profileUpload").addEventListener("change", async event => {
     const file = event.target.files[0];
@@ -1077,7 +1276,12 @@ const logoutButton = $("#logoutButton");
 
     try {
       profileImageBlob = await optimizeImage(file);
-      $("#profileImage").src = imageURL(profileImageBlob);
+
+      $("#profileImage").src =
+        createImageURL(profileImageBlob);
+
+      showToast("Profile image selected.");
+
     } catch (error) {
       showToast(error.message);
     }
@@ -1086,7 +1290,8 @@ const logoutButton = $("#logoutButton");
   $("#profileForm").addEventListener("submit", async event => {
     event.preventDefault();
 
-    const name = $("#profileNameInput").value.trim() || "Your Name";
+    const name =
+      $("#profileNameInput").value.trim() || "Your Name";
 
     try {
       const profile = {
@@ -1098,15 +1303,22 @@ const logoutButton = $("#logoutButton");
         await putSetting("profileImage", profileImageBlob);
 
         if (googleAccessToken) {
-          showToast("Uploading profile photo...");
+          try {
+            showToast("Uploading profile photo...");
 
-          const uploaded = await uploadToDrive(
-            profileImageBlob,
-            "profile-image.webp"
-          );
+            const uploaded = await uploadToDrive(
+              profileImageBlob,
+              "profile-image.webp"
+            );
 
-          profile.imageDriveId = uploaded.id;
-          profileDriveId = uploaded.id;
+            profile.imageDriveId = uploaded.id;
+            profileDriveId = uploaded.id;
+
+          } catch (error) {
+            console.error("Profile upload failed:", error);
+
+            showToast("Profile saved locally. Drive upload failed.");
+          }
         }
       }
 
@@ -1117,59 +1329,71 @@ const logoutButton = $("#logoutButton");
       closeModal($("#profileModal"));
 
       showToast("Profile saved.");
+
     } catch (error) {
-      console.error(error);
-      showToast(error.message);
+      console.error("Profile save error:", error);
+
+      showToast(error.message || "Could not save profile.");
     }
   });
 
   // ==========================================
-  // 20. SIDEBAR NAVIGATION
+  // 28. SIDEBAR NAVIGATION
   // ==========================================
 
   $$(".nav-link[data-section]").forEach(link => {
-  link.addEventListener("click", event => {
-    event.preventDefault();
+    link.addEventListener("click", event => {
+      event.preventDefault();
 
-    $$(".nav-link[data-section]").forEach(nav => {
-      nav.classList.toggle("active", nav === link);
+      $$(".nav-link[data-section]").forEach(nav => {
+        nav.classList.toggle("active", nav === link);
+      });
+
+      const section = link.dataset.section;
+
+      $("#breadcrumbTitle").textContent =
+        link.textContent.trim();
+
+      const overviewSection = $("#overviewSection");
+      const itemsSection = $("#itemsSection");
+      const discoverSection = $("#discoverSection");
+
+      if (section === "discover") {
+        overviewSection.hidden = true;
+        itemsSection.hidden = true;
+        discoverSection.hidden = false;
+
+        loadDiscoverUsers();
+
+      } else if (section === "home") {
+        overviewSection.hidden = false;
+        itemsSection.hidden = false;
+        discoverSection.hidden = true;
+
+        currentTab = "all";
+
+        const allTab = $('.tab-button[data-tab="all"]');
+        if (allTab) allTab.click();
+
+      } else {
+        overviewSection.hidden = true;
+        itemsSection.hidden = false;
+        discoverSection.hidden = true;
+
+        currentTab =
+          section === "collections" ? "collections" :
+          section === "favorites" ? "favorites" : "all";
+
+        const tab = $(
+          `.tab-button[data-tab="${currentTab}"]`
+        );
+
+        if (tab) tab.click();
+      }
+
+      $("#sidebar").classList.remove("open");
     });
-
-    const section = link.dataset.section;
-
-    $("#breadcrumbTitle").textContent = link.textContent.trim();
-
-    const overviewSection = $("#overviewSection");
-    const itemsSection = $("#itemsSection");
-    const discoverSection = $("#discoverSection");
-
-    if (section === "discover") {
-      overviewSection.hidden = true;
-      itemsSection.hidden = true;
-      discoverSection.hidden = false;
-    } else if (section === "home") {
-      overviewSection.hidden = false;
-      itemsSection.hidden = true;
-      discoverSection.hidden = true;
-    } else {
-      overviewSection.hidden = true;
-      itemsSection.hidden = false;
-      discoverSection.hidden = true;
-
-      currentTab =
-        section === "collections" ? "collections" :
-        section === "favorites" ? "favorites" : "all";
-
-      const tab = $(
-        `.tab-button[data-tab="${currentTab}"]`
-      );
-
-      if (tab) tab.click();
-    }
-
-    $("#sidebar").classList.remove("open");
   });
-});
 
   $("#mobileMenuButton").addEventListener("click", () => {
     $("#sidebar").classList.toggle("open");
@@ -1181,22 +1405,174 @@ const logoutButton = $("#logoutButton");
 
   connectDriveButton.addEventListener("click", connectGoogleDrive);
 
+  // Sharing is not implemented here because a secure, read-only
+  // Visitor View publishing flow needs its own data structure.
+  shareShowroomButton.addEventListener("click", () => {
+    showToast("Visitor View sharing is not configured yet.");
+  });
 
   // ==========================================
-  // 21. KEYBOARD SHORTCUTS
+  // 29. DISCOVER USERS
+  // ==========================================
+
+  let discoverUsers = [];
+
+  async function loadDiscoverUsers() {
+    const results = $("#userResults");
+
+    if (!firebaseReady || !firestore) {
+      $("#userResultsCount").textContent = "Users unavailable";
+      $("#userEmptyState").hidden = false;
+      results.innerHTML = "";
+      showToast("Firebase is not available.");
+      return;
+    }
+
+    try {
+      results.innerHTML = "<p>Loading users...</p>";
+
+      const snapshot = await firestore
+        .collection("users")
+        .limit(50)
+        .get();
+
+      discoverUsers = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      renderDiscoverUsers();
+
+    } catch (error) {
+      console.error("Discover users error:", error);
+
+      results.innerHTML = "";
+      $("#userResultsCount").textContent = "Could not load users.";
+      $("#userEmptyState").hidden = false;
+    }
+  }
+
+  function renderDiscoverUsers() {
+    const term = $("#userSearchInput").value
+      .trim()
+      .toLowerCase();
+
+    const currentUser = auth?.currentUser?.uid;
+
+    const filtered = discoverUsers.filter(user => {
+      const name = user.displayName || "";
+
+      return user.uid !== currentUser &&
+        name.toLowerCase().includes(term);
+    });
+
+    $("#userResultsCount").textContent =
+      `${filtered.length} users`;
+
+    $("#userEmptyState").hidden = filtered.length !== 0;
+
+    $("#userResults").innerHTML = filtered.map(user => `
+      <article class="item-card user-card"
+        data-user-id="${safeText(user.uid || user.id)}">
+
+        <div class="item-card-body">
+          <div class="item-card-top">
+            <h3>${safeText(user.displayName || "Showroom user")}</h3>
+          </div>
+
+          <p class="item-description">
+            Digital Showroom member
+          </p>
+
+          <button
+            class="outline-button"
+            type="button"
+            data-action="view-user"
+            data-user-id="${safeText(user.uid || user.id)}">
+            View profile
+          </button>
+        </div>
+
+      </article>
+    `).join("");
+  }
+
+  $("#userSearchInput").addEventListener("input", renderDiscoverUsers);
+
+  $("#userResults").addEventListener("click", event => {
+    const button = event.target.closest("[data-action='view-user']");
+
+    if (!button) return;
+
+    const user = discoverUsers.find(entry =>
+      (entry.uid || entry.id) === button.dataset.userId
+    );
+
+    if (!user) return;
+
+    $("#publicProfileName").textContent =
+      user.displayName || "Showroom user";
+
+    $("#publicProfileDescription").textContent =
+      user.description || "Digital Showroom member";
+
+    $("#publicProfileImage").src =
+      user.photoURL || "assets/profile/profile.jpg";
+
+    const publicItems = Array.isArray(user.publicItems)
+      ? user.publicItems
+      : [];
+
+    $("#publicProfileItemCount").textContent =
+      publicItems.length;
+
+    $("#publicGallery").innerHTML = publicItems.map(item => `
+      <article class="item-card">
+        <div class="item-card-body">
+          <h3>${safeText(item.name || "Untitled item")}</h3>
+          <p class="item-description">
+            ${safeText(item.description || "")}
+          </p>
+        </div>
+      </article>
+    `).join("");
+
+    $("#publicGalleryEmpty").hidden =
+      publicItems.length !== 0;
+
+    $("#userResults").hidden = true;
+    $("#userResultsCount").hidden = true;
+    $("#userEmptyState").hidden = true;
+    $("#publicProfileSection").hidden = false;
+  });
+
+  $("#backToUsersButton").addEventListener("click", () => {
+    $("#publicProfileSection").hidden = true;
+    $("#userResults").hidden = false;
+    $("#userResultsCount").hidden = false;
+
+    renderDiscoverUsers();
+  });
+
+  // ==========================================
+  // 30. KEYBOARD SHORTCUTS
   // ==========================================
 
   document.addEventListener("keydown", event => {
     if (
       event.key === "/" &&
-      !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
+      !["INPUT", "TEXTAREA"].includes(
+        document.activeElement.tagName
+      )
     ) {
       event.preventDefault();
       searchInput.focus();
     }
 
     if (event.key === "Escape") {
-      $$(".modal-backdrop.show").forEach(closeModal);
+      $$(".modal-backdrop.show").forEach(modal => {
+        closeModal(modal);
+      });
 
       imageViewer.classList.remove("show");
       imageViewer.setAttribute("aria-hidden", "true");
@@ -1206,10 +1582,14 @@ const logoutButton = $("#logoutButton");
   });
 
   // ==========================================
-  // 22. INITIALIZATION
+  // 31. INITIALIZATION
   // ==========================================
 
   async function initialize() {
+    if (initialized) return;
+
+    initialized = true;
+
     try {
       db = await openDatabase();
 
@@ -1229,89 +1609,130 @@ const logoutButton = $("#logoutButton");
     } catch (error) {
       console.error("Initialization error:", error);
 
-      showToast("Could not initialize storage. Check browser settings.");
+      showToast(
+        "Could not initialize storage. Check browser settings."
+      );
     }
   }
 
   // ==========================================
-// AUTHENTICATION — REGISTER
-// ==========================================
+  // 32. AUTHENTICATION — REGISTER
+  // ==========================================
 
-registerForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+  registerForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
-  authMessage.textContent = "";
+    if (!firebaseReady) {
+      authMessage.textContent =
+        "Firebase is unavailable. Please reload the page.";
+      return;
+    }
 
-  try {
-    const credential = await auth.createUserWithEmailAndPassword(
-      registerEmail.value.trim(),
-      registerPassword.value
-    );
+    authMessage.textContent = "";
 
-    await firestore.collection("users")
-      .doc(credential.user.uid)
-      .set({
-        uid: credential.user.uid,
-        displayName: registerName.value.trim(),
-        photoURL: "",
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+    try {
+      const credential = await auth.createUserWithEmailAndPassword(
+        registerEmail.value.trim(),
+        registerPassword.value
+      );
 
-    authMessage.textContent = "Account created successfully!";
+      await firestore
+        .collection("users")
+        .doc(credential.user.uid)
+        .set({
+          uid: credential.user.uid,
+          displayName: registerName.value.trim(),
+          photoURL: "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
 
-  } catch (error) {
-    authMessage.textContent = error.message;
-  }
-});
+      authMessage.textContent =
+        "Account created successfully!";
 
-// ==========================================
-// AUTHENTICATION — LOGOUT
-// ==========================================
+      registerForm.reset();
 
-logoutButton.addEventListener("click", async () => {
-  try {
-    await auth.signOut();
-  } catch (error) {
-    console.error("Logout error:", error);
-  }
-});
+    } catch (error) {
+      console.error("Registration error:", error);
+      authMessage.textContent = error.message;
+    }
+  });
 
-// ==========================================
-// AUTHENTICATION — LOGIN STATE
-// ==========================================
+  // ==========================================
+  // 33. AUTHENTICATION — LOGIN
+  // ==========================================
 
-auth.onAuthStateChanged((user) => {
-  if (user) {
-    authSection.hidden = true;
-    appShell.hidden = false;
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!firebaseReady) {
+      authMessage.textContent =
+        "Firebase is unavailable. Please reload the page.";
+      return;
+    }
+
+    authMessage.textContent = "";
+
+    try {
+      await auth.signInWithEmailAndPassword(
+        loginEmail.value.trim(),
+        loginPassword.value
+      );
+
+      authMessage.textContent = "Login successful!";
+
+      loginForm.reset();
+
+    } catch (error) {
+      console.error("Login error:", error);
+      authMessage.textContent = error.message;
+    }
+  });
+
+  // ==========================================
+  // 34. AUTHENTICATION — LOGOUT
+  // ==========================================
+
+  logoutButton.addEventListener("click", async () => {
+    if (!firebaseReady) {
+      showToast("Firebase is unavailable.");
+      return;
+    }
+
+    try {
+      await auth.signOut();
+
+      showToast("Logged out successfully.");
+
+    } catch (error) {
+      console.error("Logout error:", error);
+      showToast("Could not log out.");
+    }
+  });
+
+  // ==========================================
+  // 35. AUTHENTICATION — LOGIN STATE
+  // ==========================================
+
+  if (firebaseReady) {
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        authSection.hidden = true;
+        appShell.hidden = false;
+
+        initialize();
+
+      } else {
+        authSection.hidden = false;
+        appShell.hidden = true;
+      }
+    });
+
   } else {
     authSection.hidden = false;
     appShell.hidden = true;
+
+    authMessage.textContent =
+      "Unable to connect to Firebase. Check your internet connection and SDK scripts.";
   }
-});
 
-  initialize();
-
-
-// ==========================================
-// AUTHENTICATION — LOGIN
-// ==========================================
-
-loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  authMessage.textContent = "";
-
-  try {
-    await auth.signInWithEmailAndPassword(
-      loginEmail.value.trim(),
-      loginPassword.value
-    );
-
-    authMessage.textContent = "Login successful!";
-  } catch (error) {
-    authMessage.textContent = error.message;
-  }
-});
-  
 })();
