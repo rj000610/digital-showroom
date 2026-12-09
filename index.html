@@ -18,8 +18,8 @@
 
       <form id="loginForm">
         <h2>Login</h2>
-        <input id="loginEmail" type="email" placeholder="Email address" required>
-        <input id="loginPassword" type="password" placeholder="Password" required>
+        <input id="loginEmail" type="email" placeholder="Email address" autocomplete="email" required>
+        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required>
         <button type="submit">Login</button>
       </form>
 
@@ -27,13 +27,13 @@
 
       <form id="registerForm">
         <h2>Create Account</h2>
-        <input id="registerName" type="text" placeholder="Display name" required>
-        <input id="registerEmail" type="email" placeholder="Email address" required>
-        <input id="registerPassword" type="password" placeholder="Password (minimum 6 characters)" minlength="6" required>
+        <input id="registerName" type="text" placeholder="Display name" autocomplete="name" required>
+        <input id="registerEmail" type="email" placeholder="Email address" autocomplete="email" required>
+        <input id="registerPassword" type="password" placeholder="Password (minimum 6 characters)" minlength="6" autocomplete="new-password" required>
         <button type="submit">Register</button>
       </form>
 
-      <p id="authMessage"></p>
+      <p id="authMessage" role="status" aria-live="polite"></p>
     </div>
   </section>
 
@@ -42,6 +42,7 @@
 
     <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
+
       <a class="brand" href="#home" aria-label="Digital Showroom home">
         <span class="brand-mark">DS</span>
         <span>
@@ -51,12 +52,14 @@
       </a>
 
       <div class="profile-card">
-        <img id="profileImage" src="assets/profile/.png" alt="Profile picture">
+        <img id="profileImage" src="assets/profile/profile.jpg" alt="Profile picture">
+
         <div class="profile-copy">
           <strong id="profileName">Your Name</strong>
           <span>Showroom owner</span>
         </div>
-        <button class="icon-button profile-edit" id="editProfileButton" title="Edit profile" aria-label="Edit profile">•••</button>
+
+        <button class="icon-button profile-edit" id="editProfileButton" type="button" title="Edit profile" aria-label="Edit profile">•••</button>
       </div>
 
       <p class="nav-label">WORKSPACE</p>
@@ -71,11 +74,11 @@
 
       <p class="nav-label nav-label-bottom">PREFERENCES</p>
 
-      <nav class="side-nav">
-        <button class="nav-link" id="settingsButton"><span>⚙</span> Settings</button>
-        <button class="nav-link" id="sidebarThemeButton"><span>◐</span> Toggle appearance</button>
-        <button class="nav-link" id="connectDriveButton"><span>☁</span> Connect Google Drive</button>
-        <button class="nav-link" id="shareShowroomButton"><span>↗</span> Share Showroom</button>
+      <nav class="side-nav" aria-label="Preferences">
+        <button class="nav-link" id="settingsButton" type="button"><span>⚙</span> Settings</button>
+        <button class="nav-link" id="sidebarThemeButton" type="button"><span>◐</span> Toggle appearance</button>
+        <button class="nav-link" id="connectDriveButton" type="button"><span>☁</span> Connect Google Drive</button>
+        <button class="nav-link" id="shareShowroomButton" type="button"><span>↗</span> Share Showroom</button>
         <button class="nav-link" id="logoutButton" type="button"><span>↪</span> Logout</button>
       </nav>
 
@@ -83,13 +86,14 @@
         <span class="status-dot"></span>
         <span>Saved in this browser</span>
       </div>
+
     </aside>
 
     <!-- MAIN CONTENT -->
     <main class="main-area" id="home">
 
       <header class="topbar">
-        <button class="icon-button mobile-menu" id="mobileMenuButton" aria-label="Open navigation">☰</button>
+        <button class="icon-button mobile-menu" id="mobileMenuButton" type="button" aria-label="Open navigation">☰</button>
 
         <div class="breadcrumb">
           <span>Workspace</span>
@@ -98,8 +102,8 @@
         </div>
 
         <div class="topbar-actions">
-          <button class="icon-button theme-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
-          <button class="primary-button" id="addItemTopButton">＋ Add item</button>
+          <button class="icon-button theme-button" id="themeToggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+          <button class="primary-button" id="addItemTopButton" type="button">＋ Add item</button>
         </div>
       </header>
 
@@ -126,29 +130,39 @@
         <section class="stats-grid" aria-label="Showroom summary">
           <article class="stat-card">
             <span class="stat-icon">▦</span>
-            <div><span>Total items</span><strong id="totalItems">0</strong></div>
+            <div>
+              <span>Total items</span>
+              <strong id="totalItems">0</strong>
+            </div>
           </article>
 
           <article class="stat-card">
             <span class="stat-icon">♡</span>
-            <div><span>Favorites</span><strong id="favoriteCount">0</strong></div>
+            <div>
+              <span>Favorites</span>
+              <strong id="favoriteCount">0</strong>
+            </div>
           </article>
 
           <article class="stat-card">
             <span class="stat-icon">▤</span>
-            <div><span>Categories</span><strong id="categoryCount">0</strong></div>
+            <div>
+              <span>Categories</span>
+              <strong id="categoryCount">0</strong>
+            </div>
           </article>
         </section>
 
         <!-- MY ITEMS -->
         <section class="showroom-section" id="itemsSection">
+
           <div class="section-heading">
             <div>
               <p class="eyebrow">YOUR LIBRARY</p>
               <h2 id="sectionTitle">My items</h2>
               <p class="section-subtitle" id="sectionSubtitle">Browse and organize the things you have collected.</p>
             </div>
-            <button class="outline-button" id="uploadShortcut">↑ Upload image</button>
+            <button class="outline-button" id="uploadShortcut" type="button">↑ Upload image</button>
           </div>
 
           <div class="toolbar">
@@ -175,9 +189,9 @@
           </div>
 
           <div class="tabs" role="tablist" aria-label="Item views">
-            <button class="tab-button active" role="tab" aria-selected="true" data-tab="all">All items <span id="allTabCount">0</span></button>
-            <button class="tab-button" role="tab" aria-selected="false" data-tab="collections">Collections</button>
-            <button class="tab-button" role="tab" aria-selected="false" data-tab="favorites">Favorites</button>
+            <button class="tab-button active" type="button" role="tab" aria-selected="true" data-tab="all">All items <span id="allTabCount">0</span></button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="collections">Collections</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="favorites">Favorites</button>
           </div>
 
           <div class="gallery-grid" id="imageGallery" aria-live="polite"></div>
@@ -186,21 +200,23 @@
             <div class="empty-icon">▧</div>
             <h3>No items found</h3>
             <p>Try another search or add something to your showroom.</p>
-            <button class="primary-button" id="emptyAddButton">＋ Add your first item</button>
+            <button class="primary-button" id="emptyAddButton" type="button">＋ Add your first item</button>
           </div>
 
           <div class="pagination">
             <span id="paginationSummary">Showing 0 items</span>
             <div class="pagination-controls">
-              <button class="page-button" id="prevPage" disabled>← Previous</button>
+              <button class="page-button" id="prevPage" type="button" disabled>← Previous</button>
               <span id="pageInfo">Page 1 of 1</span>
-              <button class="page-button" id="nextPage" disabled>Next →</button>
+              <button class="page-button" id="nextPage" type="button" disabled>Next →</button>
             </div>
           </div>
+
         </section>
 
         <!-- DISCOVER USERS -->
         <section class="showroom-section" id="discoverSection" hidden>
+
           <div class="section-heading">
             <div>
               <p class="eyebrow">COMMUNITY</p>
@@ -226,7 +242,8 @@
 
           <!-- PUBLIC PROFILE -->
           <section id="publicProfileSection" hidden>
-            <button class="outline-button" id="backToUsersButton">← Back to users</button>
+
+            <button class="outline-button" id="backToUsersButton" type="button">← Back to users</button>
 
             <div class="profile-card">
               <img id="publicProfileImage" alt="User profile picture">
@@ -243,9 +260,11 @@
             <div class="empty-state" id="publicGalleryEmpty" hidden>
               <p>No public items available.</p>
             </div>
+
           </section>
         </section>
 
+        <!-- FOOTER -->
         <footer class="page-footer">
           <span>Digital Showroom</span>
           <span>Your collection, your space.</span>
@@ -264,7 +283,7 @@
           <p class="eyebrow">SHOWROOM LIBRARY</p>
           <h2 id="modalTitle">Add a new item</h2>
         </div>
-        <button class="icon-button close-modal" data-close-modal aria-label="Close">×</button>
+        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
       </div>
 
       <form id="itemForm">
@@ -322,7 +341,7 @@
 
   <!-- IMAGE VIEWER -->
   <div class="viewer-backdrop" id="imageViewer" aria-hidden="true">
-    <button class="viewer-close" id="closeViewer" aria-label="Close image viewer">×</button>
+    <button class="viewer-close" id="closeViewer" type="button" aria-label="Close image viewer">×</button>
     <figure class="viewer-figure">
       <img id="largeImage" alt="">
       <figcaption id="imageCaption"></figcaption>
@@ -334,7 +353,7 @@
     <section class="modal-card details-card" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
       <div class="modal-heading">
         <h2 id="detailsTitle">Item details</h2>
-        <button class="icon-button close-modal" data-close-modal aria-label="Close">×</button>
+        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
       </div>
       <div id="detailsContent"></div>
     </section>
@@ -343,9 +362,10 @@
   <!-- PROFILE MODAL -->
   <div class="modal-backdrop" id="profileModal" aria-hidden="true">
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+
       <div class="modal-heading">
         <h2 id="profileModalTitle">Edit profile</h2>
-        <button class="icon-button close-modal" data-close-modal aria-label="Close">×</button>
+        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
       </div>
 
       <form id="profileForm">
@@ -364,19 +384,19 @@
           <button class="primary-button" type="submit">Save profile</button>
         </div>
       </form>
+
     </section>
   </div>
 
   <!-- TOAST -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- FIREBASE SDK -->
+  <!-- EXTERNAL SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-
-  <!-- GOOGLE IDENTITY SERVICES -->
-  <script src="https://accounts.google.com/gsi/client"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script src="script.js"></script>
 
   <!-- MAIN JAVASCRIPT -->
   <script src="script.js"></script>
