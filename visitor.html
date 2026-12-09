@@ -1,0 +1,229 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>Digital Showroom | Visitor View</title>
+  <link rel="stylesheet" href="visitor.css">
+</head>
+
+<body>
+  <div class="app-shell">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <a class="brand" href="#home">
+        <span class="brand-mark">DS</span>
+        <span>
+          <strong>Digital Showroom</strong>
+          <small>PERSONAL SPACE</small>
+        </span>
+      </a>
+
+      <div class="profile-card">
+        <img
+          id="visitorProfileImage"
+          src="assets/profile/default.png"
+          alt="Profile picture"
+        >
+
+        <div class="profile-copy">
+          <strong id="visitorName">Showroom Owner</strong>
+          <span>Showroom owner</span>
+        </div>
+      </div>
+
+      <p class="nav-label">SHOWROOM</p>
+
+      <nav class="side-nav">
+        <a class="nav-link active" href="#home">
+          <span>⌂</span> Overview
+        </a>
+
+        <a class="nav-link" href="#items">
+          <span>▦</span> My Items
+        </a>
+
+        <a class="nav-link" href="#collections">
+          <span>▤</span> Collections
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="status-dot"></span>
+        <span>Visitor mode</span>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area" id="home">
+
+      <!-- TOPBAR -->
+      <header class="topbar">
+        <div class="breadcrumb">
+          <span>Showroom</span>
+          <b>/</b>
+          <strong>Visitor View</strong>
+        </div>
+
+        <div class="topbar-actions">
+          <button
+            class="icon-button theme-button"
+            id="visitorThemeToggle"
+            type="button"
+            aria-label="Toggle dark mode"
+          >
+            ◐
+          </button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+
+        <!-- WELCOME SECTION -->
+        <section class="welcome-section">
+          <div>
+            <p class="eyebrow">PERSONAL SPACE</p>
+
+            <h1>Welcome to my showroom.</h1>
+
+            <p class="welcome-text">
+              Explore my favorite things, creative work, and personal collections.
+            </p>
+          </div>
+
+          <div class="welcome-art" aria-hidden="true">
+            <div class="art-card art-card-back"></div>
+
+            <div class="art-card art-card-front">
+              <span>✳</span>
+              <small>MY COLLECTION</small>
+            </div>
+          </div>
+        </section>
+
+        <!-- STATISTICS -->
+        <section class="stats-grid">
+
+          <article class="stat-card">
+            <span class="stat-icon">▦</span>
+            <div>
+              <span>Total items</span>
+              <strong id="visitorTotalItems">0</strong>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-icon">♡</span>
+            <div>
+              <span>Favorites</span>
+              <strong id="visitorFavorites">0</strong>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-icon">▤</span>
+            <div>
+              <span>Categories</span>
+              <strong id="visitorCategories">0</strong>
+            </div>
+          </article>
+
+        </section>
+
+        <!-- SHOWROOM ITEMS -->
+        <section class="showroom-section" id="items">
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">SHOWROOM LIBRARY</p>
+              <h2>My items</h2>
+              <p class="section-subtitle">
+                Browse the showroom collection.
+              </p>
+            </div>
+          </div>
+
+          <!-- SEARCH AND FILTER -->
+          <div class="toolbar">
+
+            <label class="search-box">
+              <span>⌕</span>
+
+              <input
+                type="search"
+                id="visitorSearch"
+                placeholder="Search items..."
+                aria-label="Search items"
+              >
+            </label>
+
+            <select id="visitorCategory" aria-label="Filter by category">
+              <option value="all">All categories</option>
+            </select>
+
+            <select id="visitorSort" aria-label="Sort items">
+              <option value="newest">Recently added</option>
+              <option value="oldest">Oldest first</option>
+              <option value="az">Name A–Z</option>
+              <option value="za">Name Z–A</option>
+            </select>
+
+          </div>
+
+          <!-- TABS -->
+          <div class="tabs">
+            <button
+              class="tab-button active"
+              data-filter="all"
+              type="button"
+            >
+              All items
+            </button>
+
+            <button
+              class="tab-button"
+              data-filter="collections"
+              type="button"
+            >
+              Collections
+            </button>
+
+            <button
+              class="tab-button"
+              data-filter="favorites"
+              type="button"
+            >
+              Favorites
+            </button>
+          </div>
+
+          <!-- GALLERY -->
+          <div class="gallery-grid" id="visitorGallery"></div>
+
+          <!-- EMPTY STATE -->
+          <div class="empty-state" id="visitorEmptyState" hidden>
+            <div class="empty-icon">▧</div>
+            <h3>No items found</h3>
+            <p>There are no items to display.</p>
+          </div>
+
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="page-footer">
+          <span>Digital Showroom</span>
+          <span>Your collection, your space.</span>
+        </footer>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- VISITOR SCRIPT -->
+  <script src="visitor.js"></script>
+</body>
+</html>
