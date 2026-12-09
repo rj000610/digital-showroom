@@ -5,401 +5,932 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f5f6f8">
-  <title>My Digital Showroom</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="Digital Showroom - Your personal collection space.">
+
+  <title>Digital Showroom</title>
+
+  <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
 
-  <!-- AUTHENTICATION -->
+  <!-- =====================================
+       AUTHENTICATION
+  ====================================== -->
+
   <section id="authSection" hidden>
-    <div class="auth-card">
+    <div class="auth-container">
+
+      <div class="auth-logo">DS</div>
+
       <h1>Digital Showroom</h1>
-      <p>Sign in or create your account.</p>
+      <p>Your personal collection space.</p>
 
-      <form id="loginForm">
-        <h2>Login</h2>
-        <input id="loginEmail" type="email" placeholder="Email address" autocomplete="email" required>
-        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required>
-        <button type="submit">Login</button>
+      <form id="loginForm" class="auth-form">
+        <h2>Welcome Back</h2>
+
+        <label class="form-label">
+          Email Address
+          <input
+            type="email"
+            id="loginEmail"
+            placeholder="Enter your email"
+            autocomplete="email"
+            required
+          >
+        </label>
+
+        <label class="form-label">
+          Password
+          <input
+            type="password"
+            id="loginPassword"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          >
+        </label>
+
+        <button type="submit" class="primary-button">
+          Log In
+        </button>
+
+        <p>
+          Don't have an account?
+          <button type="button" id="showRegisterButton" class="text-button">
+            Create Account
+          </button>
+        </p>
       </form>
 
-      <hr>
-
-      <form id="registerForm">
+      <form id="registerForm" class="auth-form" hidden>
         <h2>Create Account</h2>
-        <input id="registerName" type="text" placeholder="Display name" autocomplete="name" required>
-        <input id="registerEmail" type="email" placeholder="Email address" autocomplete="email" required>
-        <input id="registerPassword" type="password" placeholder="Password (minimum 6 characters)" minlength="6" autocomplete="new-password" required>
-        <button type="submit">Register</button>
+
+        <label class="form-label">
+          Full Name
+          <input
+            type="text"
+            id="registerName"
+            placeholder="Enter your name"
+            autocomplete="name"
+            required
+          >
+        </label>
+
+        <label class="form-label">
+          Email Address
+          <input
+            type="email"
+            id="registerEmail"
+            placeholder="Enter your email"
+            autocomplete="email"
+            required
+          >
+        </label>
+
+        <label class="form-label">
+          Password
+          <input
+            type="password"
+            id="registerPassword"
+            placeholder="Create a password"
+            autocomplete="new-password"
+            minlength="6"
+            required
+          >
+        </label>
+
+        <button type="submit" class="primary-button">
+          Create Account
+        </button>
+
+        <p>
+          Already have an account?
+          <button type="button" id="showLoginButton" class="text-button">
+            Log In
+          </button>
+        </p>
       </form>
 
-      <p id="authMessage" role="status" aria-live="polite"></p>
+      <p id="authMessage" class="auth-message" role="status"></p>
+
     </div>
   </section>
 
-  <!-- MAIN APPLICATION -->
+
+  <!-- =====================================
+       MAIN APPLICATION
+  ====================================== -->
+
   <div class="app-shell" id="appShell" hidden>
 
     <!-- SIDEBAR -->
+
     <aside class="sidebar" id="sidebar">
 
       <a class="brand" href="#home" aria-label="Digital Showroom home">
         <span class="brand-mark">DS</span>
+
         <span>
           <strong>Digital Showroom</strong>
           <small>PERSONAL SPACE</small>
         </span>
       </a>
 
+      <!-- PROFILE -->
+
       <div class="profile-card">
-        <img id="profileImage" src="assets/profile/profile.jpg" alt="Profile picture">
+
+        <img
+          id="profileImage"
+          src="assets/profile.jpg"
+          alt="Profile picture"
+        >
 
         <div class="profile-copy">
-          <strong id="profileName">Your Name</strong>
+          <strong id="profileName">Showroom Owner</strong>
           <span>Showroom owner</span>
         </div>
 
-        <button class="icon-button profile-edit" id="editProfileButton" type="button" title="Edit profile" aria-label="Edit profile">•••</button>
+        <button
+          class="icon-button profile-edit"
+          id="settingsButton"
+          type="button"
+          title="Edit Profile"
+          aria-label="Edit profile"
+        >
+          •••
+        </button>
+
       </div>
+
+
+      <!-- NAVIGATION -->
 
       <p class="nav-label">WORKSPACE</p>
 
-      <nav class="side-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#home" data-section="home"><span>⌂</span> Overview</a>
-        <a class="nav-link" href="#items" data-section="items"><span>▦</span> My Items</a>
-        <a class="nav-link" href="#collections" data-section="collections"><span>▤</span> Collections</a>
-        <a class="nav-link" href="#favorites" data-section="favorites"><span>♡</span> Favorites</a>
-        <a class="nav-link" href="#discover" data-section="discover"><span>◎</span> Discover Users</a>
+      <nav class="side-nav">
+
+        <a class="nav-link active" href="#home" data-section="home">
+          <span>⌂</span>
+          Overview
+        </a>
+
+        <a class="nav-link" href="#items" data-section="items">
+          <span>▦</span>
+          My Items
+        </a>
+
+        <a class="nav-link" href="#collections" data-section="collections">
+          <span>▤</span>
+          Collections
+        </a>
+
+        <a class="nav-link" href="#favorites" data-section="favorites">
+          <span>♡</span>
+          Favorites
+        </a>
+
+        <a class="nav-link" href="#discover" data-section="discover">
+          <span>⌕</span>
+          Discover Users
+        </a>
+
       </nav>
+
+
+      <!-- SETTINGS -->
 
       <p class="nav-label nav-label-bottom">PREFERENCES</p>
 
-      <nav class="side-nav" aria-label="Preferences">
-        <button class="nav-link" id="settingsButton" type="button"><span>⚙</span> Settings</button>
-        <button class="nav-link" id="sidebarThemeButton" type="button"><span>◐</span> Toggle appearance</button>
-        <button class="nav-link" id="connectDriveButton" type="button"><span>☁</span> Connect Google Drive</button>
-        <button class="nav-link" id="shareShowroomButton" type="button"><span>↗</span> Share Showroom</button>
-        <button class="nav-link" id="logoutButton" type="button"><span>↪</span> Logout</button>
+      <nav class="side-nav">
+
+        <button class="nav-link" id="sidebarThemeButton" type="button">
+          <span>◐</span>
+          Toggle Theme
+        </button>
+
+        <button class="nav-link" id="connectDriveButton" type="button">
+          <span>☁</span>
+          Connect Google Drive
+        </button>
+
+        <button class="nav-link" id="shareShowroomButton" type="button">
+          <span>↗</span>
+          Share Showroom
+        </button>
+
+        <button class="nav-link" id="logoutButton" type="button">
+          <span>⇥</span>
+          Log Out
+        </button>
+
       </nav>
 
       <div class="sidebar-footer">
         <span class="status-dot"></span>
-        <span>Saved in this browser</span>
+        Personal Workspace
       </div>
 
     </aside>
 
+
     <!-- MAIN CONTENT -->
-    <main class="main-area" id="home">
+
+    <main class="main-area">
+
+      <!-- TOPBAR -->
 
       <header class="topbar">
-        <button class="icon-button mobile-menu" id="mobileMenuButton" type="button" aria-label="Open navigation">☰</button>
+
+        <button
+          class="icon-button mobile-menu"
+          id="mobileMenuButton"
+          type="button"
+          aria-label="Open navigation"
+        >
+          ☰
+        </button>
 
         <div class="breadcrumb">
-          <span>Workspace</span>
+          <span>Digital Showroom</span>
           <b>/</b>
           <strong id="breadcrumbTitle">Overview</strong>
         </div>
 
         <div class="topbar-actions">
-          <button class="icon-button theme-button" id="themeToggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
-          <button class="primary-button" id="addItemTopButton" type="button">＋ Add item</button>
+
+          <button
+            class="icon-button"
+            id="themeToggle"
+            type="button"
+            title="Toggle Theme"
+            aria-label="Toggle theme"
+          >
+            ◐
+          </button>
+
+          <button
+            class="primary-button"
+            id="addItemTopButton"
+            type="button"
+          >
+            + Add Item
+          </button>
+
         </div>
+
       </header>
+
 
       <div class="content-wrap">
 
-        <!-- OVERVIEW -->
-        <section class="welcome-section" id="overviewSection">
-          <div>
-            <p class="eyebrow">YOUR PERSONAL SPACE</p>
-            <h1>Make room for what matters.</h1>
-            <p class="welcome-text">Keep your favorite things, creative work, and personal collections together.</p>
+        <!-- =================================
+             OVERVIEW
+        ================================== -->
+
+        <section id="overviewSection">
+
+          <div class="welcome-section">
+
+            <div>
+              <p class="eyebrow">YOUR PERSONAL SPACE</p>
+
+              <h1>Welcome to your Digital Showroom.</h1>
+
+              <p class="welcome-text">
+                Organize, manage, and showcase your personal collection
+                in one convenient space.
+              </p>
+            </div>
+
+            <div class="welcome-art" aria-hidden="true">
+              <div class="art-card art-card-back"></div>
+
+              <div class="art-card art-card-front">
+                <span>✦</span>
+                <small>DIGITAL SHOWROOM</small>
+              </div>
+            </div>
+
           </div>
 
-          <div class="welcome-art" aria-hidden="true">
-            <div class="art-card art-card-back"></div>
-            <div class="art-card art-card-front">
-              <span>✳</span>
-              <small>YOUR COLLECTION</small>
+
+          <!-- STATISTICS -->
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <div class="stat-icon">▦</div>
+              <div>
+                <span>Total Items</span>
+                <strong id="totalItems">0</strong>
+              </div>
             </div>
+
+            <div class="stat-card">
+              <div class="stat-icon">▤</div>
+              <div>
+                <span>Collections</span>
+                <strong id="totalCollections">0</strong>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon">♡</div>
+              <div>
+                <span>Favorites</span>
+                <strong id="totalFavorites">0</strong>
+              </div>
+            </div>
+
           </div>
-        </section>
 
-        <!-- STATISTICS -->
-        <section class="stats-grid" aria-label="Showroom summary">
-          <article class="stat-card">
-            <span class="stat-icon">▦</span>
-            <div>
-              <span>Total items</span>
-              <strong id="totalItems">0</strong>
-            </div>
-          </article>
 
-          <article class="stat-card">
-            <span class="stat-icon">♡</span>
-            <div>
-              <span>Favorites</span>
-              <strong id="favoriteCount">0</strong>
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <span class="stat-icon">▤</span>
-            <div>
-              <span>Categories</span>
-              <strong id="categoryCount">0</strong>
-            </div>
-          </article>
-        </section>
-
-        <!-- MY ITEMS -->
-        <section class="showroom-section" id="itemsSection">
+          <!-- RECENT ITEMS -->
 
           <div class="section-heading">
             <div>
-              <p class="eyebrow">YOUR LIBRARY</p>
-              <h2 id="sectionTitle">My items</h2>
-              <p class="section-subtitle" id="sectionSubtitle">Browse and organize the things you have collected.</p>
+              <h2>Recent Items</h2>
+              <p class="section-subtitle">
+                A quick look at your showroom.
+              </p>
             </div>
-            <button class="outline-button" id="uploadShortcut" type="button">↑ Upload image</button>
+
+            <button
+              class="outline-button"
+              id="viewAllItemsButton"
+              type="button"
+            >
+              View All
+            </button>
           </div>
 
+          <div class="gallery-grid" id="overviewGallery"></div>
+
+        </section>
+
+
+        <!-- =================================
+             MY ITEMS / COLLECTIONS / FAVORITES
+        ================================== -->
+
+        <section id="itemsSection" hidden>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+              <h2 id="itemsHeading">My Items</h2>
+              <p class="section-subtitle">
+                Manage your saved showroom items.
+              </p>
+            </div>
+
+            <button
+              class="primary-button"
+              id="uploadShortcut"
+              type="button"
+            >
+              + Add Item
+            </button>
+          </div>
+
+
+          <!-- SEARCH AND FILTER -->
+
           <div class="toolbar">
+
             <label class="search-box">
               <span>⌕</span>
-              <input type="search" id="searchInput" placeholder="Search your items..." autocomplete="off">
-              <kbd>/</kbd>
+
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="Search your items..."
+                autocomplete="off"
+              >
+
+              <kbd>⌘ K</kbd>
             </label>
 
             <select id="categoryFilter" aria-label="Filter by category">
-              <option value="all">All categories</option>
-              <option value="Collectibles">Collectibles</option>
+              <option value="all">All Categories</option>
               <option value="Art">Art</option>
-              <option value="Personal">Personal</option>
-              <option value="Other">Other</option>
+              <option value="Collectibles">Collectibles</option>
+              <option value="Documents">Documents</option>
+              <option value="Fashion">Fashion</option>
+              <option value="Others">Others</option>
             </select>
 
             <select id="sortItems" aria-label="Sort items">
-              <option value="newest">Recently added</option>
-              <option value="oldest">Oldest first</option>
-              <option value="az">Name A–Z</option>
-              <option value="za">Name Z–A</option>
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="name">Name A-Z</option>
+              <option value="name-desc">Name Z-A</option>
             </select>
+
           </div>
 
-          <div class="tabs" role="tablist" aria-label="Item views">
-            <button class="tab-button active" type="button" role="tab" aria-selected="true" data-tab="all">All items <span id="allTabCount">0</span></button>
-            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="collections">Collections</button>
-            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="favorites">Favorites</button>
+
+          <!-- TABS -->
+
+          <div class="tabs">
+
+            <button class="tab-button active" data-tab="all" type="button">
+              All Items
+              <span id="allTabCount">0</span>
+            </button>
+
+            <button class="tab-button" data-tab="collections" type="button">
+              Collections
+            </button>
+
+            <button class="tab-button" data-tab="favorites" type="button">
+              Favorites
+            </button>
+
           </div>
 
-          <div class="gallery-grid" id="imageGallery" aria-live="polite"></div>
+
+          <!-- GALLERY -->
+
+          <div class="gallery-grid" id="imageGallery"></div>
+
+
+          <!-- EMPTY STATE -->
 
           <div class="empty-state" id="emptyState" hidden>
-            <div class="empty-icon">▧</div>
+            <div class="empty-icon">▦</div>
             <h3>No items found</h3>
-            <p>Try another search or add something to your showroom.</p>
-            <button class="primary-button" id="emptyAddButton" type="button">＋ Add your first item</button>
+            <p>Your showroom is waiting for something to display.</p>
+
+            <button
+              class="primary-button"
+              id="emptyAddButton"
+              type="button"
+            >
+              Add Your First Item
+            </button>
           </div>
 
+
+          <!-- PAGINATION -->
+
           <div class="pagination">
-            <span id="paginationSummary">Showing 0 items</span>
+
+            <span id="paginationSummary">
+              Showing 0 items
+            </span>
+
             <div class="pagination-controls">
-              <button class="page-button" id="prevPage" type="button" disabled>← Previous</button>
-              <span id="pageInfo">Page 1 of 1</span>
-              <button class="page-button" id="nextPage" type="button" disabled>Next →</button>
+
+              <button
+                class="page-button"
+                id="prevPage"
+                type="button"
+                disabled
+              >
+                Previous
+              </button>
+
+              <span id="pageInfo">Page 1</span>
+
+              <button
+                class="page-button"
+                id="nextPage"
+                type="button"
+                disabled
+              >
+                Next
+              </button>
+
             </div>
+
           </div>
 
         </section>
 
-        <!-- DISCOVER USERS -->
-        <section class="showroom-section" id="discoverSection" hidden>
+
+        <!-- =================================
+             DISCOVER USERS
+        ================================== -->
+
+        <section id="discoverSection" hidden>
 
           <div class="section-heading">
             <div>
               <p class="eyebrow">COMMUNITY</p>
               <h2>Discover Users</h2>
-              <p class="section-subtitle">Find other Digital Showroom users.</p>
+              <p class="section-subtitle">
+                Explore other Digital Showroom users.
+              </p>
             </div>
           </div>
 
+
           <div class="toolbar">
+
             <label class="search-box">
               <span>⌕</span>
-              <input type="search" id="userSearchInput" placeholder="Search users..." autocomplete="off">
+
+              <input
+                type="search"
+                id="userSearchInput"
+                placeholder="Search users..."
+                autocomplete="off"
+              >
             </label>
+
           </div>
 
-          <p id="userResultsCount">0 users</p>
-          <div class="gallery-grid" id="userResults"></div>
+
+          <p id="userResultsCount" class="user-results-count">
+            Discover users
+          </p>
+
+          <div id="userResults"></div>
+
 
           <div class="empty-state" id="userEmptyState" hidden>
+            <div class="empty-icon">⌕</div>
             <h3>No users found</h3>
-            <p>Try another search.</p>
+            <p>Try searching for another name.</p>
           </div>
 
+
           <!-- PUBLIC PROFILE -->
-          <section id="publicProfileSection" hidden>
 
-            <button class="outline-button" id="backToUsersButton" type="button">← Back to users</button>
+          <div id="publicProfileSection" hidden>
 
-            <div class="profile-card">
-              <img id="publicProfileImage" alt="User profile picture">
-              <div class="profile-copy">
-                <strong id="publicProfileName"></strong>
-                <span id="publicProfileDescription"></span>
+            <button
+              class="outline-button"
+              id="backToUsersButton"
+              type="button"
+            >
+              ← Back to Users
+            </button>
+
+            <div class="public-profile-header">
+
+              <img
+                id="publicProfileImage"
+                src="assets/profile.jpg"
+                alt="User profile"
+              >
+
+              <div>
+                <h2 id="publicProfileName">User Name</h2>
+
+                <p id="publicProfileDescription">
+                  User description
+                </p>
+
+                <span id="publicProfileItemCount">
+                  0 public items
+                </span>
+              </div>
+
+            </div>
+
+
+            <div class="section-heading">
+              <div>
+                <h2>Public Collection</h2>
+                <p class="section-subtitle">
+                  Items shared by this user.
+                </p>
               </div>
             </div>
 
-            <p><span id="publicProfileItemCount">0</span> public items</p>
-
-            <div class="gallery-grid" id="publicGallery"></div>
+            <div id="publicGallery"></div>
 
             <div class="empty-state" id="publicGalleryEmpty" hidden>
-              <p>No public items available.</p>
+              <div class="empty-icon">▤</div>
+              <h3>No public items available</h3>
+              <p>This user has not published any public items.</p>
             </div>
 
-          </section>
+          </div>
+
         </section>
 
+
         <!-- FOOTER -->
+
         <footer class="page-footer">
           <span>Digital Showroom</span>
-          <span>Your collection, your space.</span>
+          <span>Personal Space</span>
         </footer>
 
       </div>
+
     </main>
+
   </div>
 
-  <!-- ADD / EDIT ITEM MODAL -->
-  <div class="modal-backdrop" id="itemModal" aria-hidden="true">
-    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+
+  <!-- =====================================
+       ADD / EDIT ITEM MODAL
+  ====================================== -->
+
+  <div class="modal-backdrop" id="itemModal">
+
+    <div class="modal-card">
 
       <div class="modal-heading">
         <div>
-          <p class="eyebrow">SHOWROOM LIBRARY</p>
-          <h2 id="modalTitle">Add a new item</h2>
+          <p class="eyebrow">SHOWROOM ITEM</p>
+          <h2 id="modalTitle">Add New Item</h2>
         </div>
-        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
+
+        <button
+          class="icon-button close-modal"
+          id="closeItemModal"
+          type="button"
+          aria-label="Close"
+        >
+          ×
+        </button>
       </div>
 
+
       <form id="itemForm">
+
         <input type="hidden" id="itemId">
 
+
         <label class="form-label">
-          Item name
-          <input id="itemName" type="text" maxlength="70" placeholder="e.g. Vintage camera" required>
+          Item Name
+
+          <input
+            type="text"
+            id="itemName"
+            placeholder="Enter item name"
+            maxlength="100"
+            required
+          >
         </label>
+
 
         <label class="form-label">
           Description
-          <textarea id="itemDescription" rows="3" maxlength="240" placeholder="Write a short description..."></textarea>
+
+          <textarea
+            id="itemDescription"
+            rows="3"
+            placeholder="Write a short description..."
+          ></textarea>
         </label>
 
+
         <div class="form-row">
+
           <label class="form-label">
             Category
+
             <select id="itemCategory">
-              <option>Collectibles</option>
-              <option>Art</option>
-              <option>Personal</option>
-              <option>Other</option>
+              <option value="Art">Art</option>
+              <option value="Collectibles">Collectibles</option>
+              <option value="Documents">Documents</option>
+              <option value="Fashion">Fashion</option>
+              <option value="Others">Others</option>
             </select>
           </label>
 
+
           <label class="form-label">
             Collection
-            <input id="itemCollection" type="text" maxlength="50" placeholder="e.g. My favorites">
+
+            <input
+              type="text"
+              id="itemCollection"
+              placeholder="Collection name"
+            >
           </label>
+
         </div>
 
+
         <label class="form-label">
-          Image
-          <input id="itemImage" type="file" accept="image/*">
-          <small class="field-help">Choose an image from your device. Images are saved in this browser.</small>
+          Item Image
+
+          <input
+            type="file"
+            id="itemImage"
+            accept="image/*"
+          >
+
+          <span class="field-help">
+            Choose an image from your device.
+          </span>
         </label>
+
 
         <div class="image-preview-wrap" id="imagePreviewWrap" hidden>
-          <img id="imagePreview" alt="Selected image preview">
+          <img id="imagePreview" alt="Selected item preview">
         </div>
+
 
         <label class="check-row">
-          <input id="itemFavorite" type="checkbox">
-          Add to favorites
+          <input type="checkbox" id="itemFavorite">
+          Add to Favorites
         </label>
 
+
         <div class="modal-actions">
-          <button type="button" class="outline-button" data-close-modal>Cancel</button>
-          <button type="submit" class="primary-button" id="saveItemButton">Save item</button>
+
+          <button
+            class="outline-button"
+            id="cancelItemButton"
+            type="button"
+          >
+            Cancel
+          </button>
+
+          <button
+            class="primary-button"
+            id="saveItemButton"
+            type="submit"
+          >
+            Save Item
+          </button>
+
         </div>
+
       </form>
-    </section>
+
+    </div>
+
   </div>
 
-  <!-- IMAGE VIEWER -->
-  <div class="viewer-backdrop" id="imageViewer" aria-hidden="true">
-    <button class="viewer-close" id="closeViewer" type="button" aria-label="Close image viewer">×</button>
+
+  <!-- =====================================
+       IMAGE VIEWER
+  ====================================== -->
+
+  <div class="viewer-backdrop" id="imageViewer">
+
+    <button
+      class="viewer-close"
+      id="closeViewer"
+      type="button"
+      aria-label="Close image viewer"
+    >
+      ×
+    </button>
+
     <figure class="viewer-figure">
-      <img id="largeImage" alt="">
+
+      <img id="largeImage" src="" alt="Full size item">
+
       <figcaption id="imageCaption"></figcaption>
+
     </figure>
+
   </div>
 
-  <!-- DETAILS MODAL -->
-  <div class="modal-backdrop" id="detailsModal" aria-hidden="true">
-    <section class="modal-card details-card" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
+
+  <!-- =====================================
+       ITEM DETAILS MODAL
+  ====================================== -->
+
+  <div class="modal-backdrop" id="detailsModal">
+
+    <div class="modal-card">
+
       <div class="modal-heading">
-        <h2 id="detailsTitle">Item details</h2>
-        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
+
+        <div>
+          <p class="eyebrow">ITEM INFORMATION</p>
+          <h2 id="detailsTitle">Item Details</h2>
+        </div>
+
+        <button
+          class="icon-button close-modal"
+          id="closeDetailsModal"
+          type="button"
+          aria-label="Close"
+        >
+          ×
+        </button>
+
       </div>
+
       <div id="detailsContent"></div>
-    </section>
+
+    </div>
+
   </div>
 
-  <!-- PROFILE MODAL -->
-  <div class="modal-backdrop" id="profileModal" aria-hidden="true">
-    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+
+  <!-- =====================================
+       PROFILE SETTINGS MODAL
+  ====================================== -->
+
+  <div class="modal-backdrop" id="profileModal">
+
+    <div class="modal-card">
 
       <div class="modal-heading">
-        <h2 id="profileModalTitle">Edit profile</h2>
-        <button class="icon-button close-modal" type="button" data-close-modal aria-label="Close">×</button>
+
+        <div>
+          <p class="eyebrow">ACCOUNT SETTINGS</p>
+          <h2>Edit Profile</h2>
+        </div>
+
+        <button
+          class="icon-button close-modal"
+          id="closeProfileModal"
+          type="button"
+          aria-label="Close"
+        >
+          ×
+        </button>
+
       </div>
+
 
       <form id="profileForm">
-        <label class="form-label">
-          Display name
-          <input id="profileNameInput" maxlength="40" placeholder="Your name">
-        </label>
 
         <label class="form-label">
-          Profile photo
-          <input id="profileUpload" type="file" accept="image/*">
+          Display Name
+
+          <input
+            type="text"
+            id="profileNameInput"
+            placeholder="Your name"
+            maxlength="60"
+            required
+          >
         </label>
+
+
+        <label class="form-label">
+          Profile Picture
+
+          <input
+            type="file"
+            id="profileUpload"
+            accept="image/*"
+          >
+        </label>
+
 
         <div class="modal-actions">
-          <button type="button" class="outline-button" data-close-modal>Cancel</button>
-          <button class="primary-button" type="submit">Save profile</button>
+
+          <button
+            class="outline-button"
+            id="cancelProfileButton"
+            type="button"
+          >
+            Cancel
+          </button>
+
+          <button
+            class="primary-button"
+            type="submit"
+          >
+            Save Profile
+          </button>
+
         </div>
+
       </form>
 
-    </section>
+    </div>
+
   </div>
 
-  <!-- TOAST -->
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- EXTERNAL SDKs -->
+  <!-- =====================================
+       TOAST NOTIFICATION
+  ====================================== -->
+
+  <div
+    class="toast"
+    id="toast"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+
+  <!-- =====================================
+       EXTERNAL LIBRARIES
+       Load Firebase before script.js
+  ====================================== -->
+
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://accounts.google.com/gsi/client"></script>
-<script src="script.js"></script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="https://accounts.google.com/gsi/client"></script>
+
 
   <!-- MAIN JAVASCRIPT -->
-  <script src="script.js"></script>
+
+  <script src="./script.js"></script>
 
 </body>
 </html>
