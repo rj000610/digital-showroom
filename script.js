@@ -54,9 +54,12 @@ const firestore = firebase.firestore();
   const toast = $("#toast");
   const connectDriveButton = $("#connectDriveButton");
 
-  // AUTHENTICATION ELEMENTS
-const authSection = $("#authSection");
-const appShell = $("#appShell");
+  const authSection = $("#authSection");
+  const appShell = $("#appShell");
+
+  // Initial screen visibility
+  authSection.hidden = false;
+  appShell.hidden = true;
 
 const loginForm = $("#loginForm");
 const registerForm = $("#registerForm");
@@ -1230,94 +1233,85 @@ const logoutButton = $("#logoutButton");
     }
   }
 
-
   // ==========================================
-  // 23. AUTHENTICATION — LOGIN
-  // ==========================================
+// AUTHENTICATION — REGISTER
+// ==========================================
 
-  loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+registerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
 
-    authMessage.textContent = "";
+  authMessage.textContent = "";
 
-    try {
-      await auth.signInWithEmailAndPassword(
-        loginEmail.value.trim(),
-        loginPassword.value
-      );
+  try {
+    const credential = await auth.createUserWithEmailAndPassword(
+      registerEmail.value.trim(),
+      registerPassword.value
+    );
 
-      authMessage.textContent = "Login successful!";
-    } catch (error) {
-      console.error("Login error:", error);
-      authMessage.textContent = error.message;
-    }
-  });
+    await firestore.collection("users")
+      .doc(credential.user.uid)
+      .set({
+        uid: credential.user.uid,
+        displayName: registerName.value.trim(),
+        photoURL: "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
 
-  // ==========================================
-  // 24. AUTHENTICATION — REGISTER
-  // ==========================================
+    authMessage.textContent = "Account created successfully!";
 
-  registerForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  } catch (error) {
+    authMessage.textContent = error.message;
+  }
+});
 
-    authMessage.textContent = "";
+// ==========================================
+// AUTHENTICATION — LOGOUT
+// ==========================================
 
-    try {
-      const credential = await auth.createUserWithEmailAndPassword(
-        registerEmail.value.trim(),
-        registerPassword.value
-      );
+logoutButton.addEventListener("click", async () => {
+  try {
+    await auth.signOut();
+  } catch (error) {
+    console.error("Logout error:", error);
+  }
+});
 
-      await firestore.collection("users")
-        .doc(credential.user.uid)
-        .set({
-          uid: credential.user.uid,
-          displayName: registerName.value.trim(),
-          photoURL: "",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+// ==========================================
+// AUTHENTICATION — LOGIN STATE
+// ==========================================
 
-      authMessage.textContent = "Account created successfully!";
+auth.onAuthStateChanged((user) => {
+  if (user) {
+    authSection.hidden = true;
+    appShell.hidden = false;
+  } else {
+    authSection.hidden = false;
+    appShell.hidden = true;
+  }
+});
 
-    } catch (error) {
-      console.error("Registration error:", error);
-      authMessage.textContent = error.message;
-    }
-  });
+  initialize();
 
-  // ==========================================
-  // 25. AUTHENTICATION — LOGOUT
-  // ==========================================
 
-  logoutButton.addEventListener("click", async () => {
-    try {
-      await auth.signOut();
-    } catch (error) {
-      console.error("Logout error:", error);
-      showToast("Could not log out.");
-    }
-  });
+// ==========================================
+// AUTHENTICATION — LOGIN
+// ==========================================
 
-  // ==========================================
-  // 26. AUTHENTICATION — LOGIN STATE
-  // ==========================================
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
 
-  let appInitialized = false;
+  authMessage.textContent = "";
 
-  auth.onAuthStateChanged(async (user) => {
-    if (user) {
-      authSection.hidden = true;
-      appShell.hidden = false;
+  try {
+    await auth.signInWithEmailAndPassword(
+      loginEmail.value.trim(),
+      loginPassword.value
+    );
 
-      if (!appInitialized) {
-        appInitialized = true;
-        await initialize();
-      }
-
-    } else {
-      authSection.hidden = false;
-      appShell.hidden = true;
-    }
-  });
-
+    authMessage.textContent = "Login successful!";
+  } catch (error) {
+    authMessage.textContent = error.message;
+  }
+});
+  
 })();
