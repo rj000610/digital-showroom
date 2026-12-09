@@ -1,4 +1,4 @@
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -16,7 +16,7 @@
       </a>
 
       <div class="profile-card">
-        <img id="profileImage" src="assets/profile/.png" alt="Profile picture">
+        <img id="profileImage" src="assets/profile/profile.jpg" alt="Profile picture">
         <div class="profile-copy">
           <strong id="profileName">Your Name</strong>
           <span>Showroom owner</span>
@@ -37,7 +37,6 @@
         <button class="nav-link" id="settingsButton"><span>⚙</span> Settings</button>
         <button class="nav-link" id="sidebarThemeButton"><span>◐</span> Toggle appearance</button>
         <button class="nav-link" id="connectDriveButton"><span>☁</span> Connect Google Drive</button>
-        <button class="nav-link" id="shareShowroomButton"><span>↗</span> Share Showroom</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -201,9 +200,10 @@
       </form>
     </section>
   </div>
+  
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="https://accounts.google.com/gsi/client"></script>
-  <script src="script.js"></script>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script src="script.js"></script>
 </body>
 </html>
